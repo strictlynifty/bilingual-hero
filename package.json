@@ -1,0 +1,23 @@
+{
+  "name": "bilingual-hero",
+  "version": "0.1.13",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Browser extension that puts one subtitle language over the site's own player during a watch session.",
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/test.mjs && node scripts/build.mjs --package",
+    "lint:ext": "web-ext lint --source-dir dist/firefox"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.25.11",
+    "typescript": "^5.9.3",
+    "web-ext": "^8.10.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

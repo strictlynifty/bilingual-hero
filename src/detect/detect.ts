@@ -1,0 +1,198 @@
+import type { Detection, TitleParts } from "../shared/types.ts";
+import { extractTitleParts, looksLikeAd, normalizeTitle, parseWatchUrl, siteToken, titlesAgree } from "./normalize.ts";
+
+export interface DetectInput {
+  url: string;
+  tabTitle: string;
+  pageTexts: string[];
+  seriesLinkText?: string;
+  episodeLabel?: string;
+}
+
+export function detectTitle(input: DetectInput): Detection {
+  const url = parseWatchUrl(input.url);
+  let hostname = "";
+  try {
+    hostname = new URL(input.url).hostname.replace(/^www\./, "");
+  } catch {
+    hostname = "";
+  }
+  const site = url.crunchyroll ? "crunchyroll" : "movie";
+  const tab = tabIsGeneric(input.tabTitle, hostname)
+    ? { title: "", useless: true }
+    : extractTitleParts(input.tabTitle, hostname);
+  const pageBits = input.pageTexts
+    .filter((text) => text && !looksLikeAd(text))
+    .map((text) => extractTitleParts(text, hostname));
+  const series = input.seriesLinkText ? extractTitleParts(input.seriesLinkText, hostname) : undefined;
+  const label = input.episodeLabel ? extractTitleParts(input.episodeLabel, hostname) : undefined;
+  const slug = url.slugTitle ? extractTitleParts(url.slugTitle, hostname) : undefined;
+
+  const pageTitle = pickPageTitle(pageBits, series, tab);
+  const urlEpisodeKnown = url.season != null && url.episode != null;
+  const season = urlEpisodeKnown
+    ? url.season
+    : firstNumber(label?.season, pageSeason(pageBits), tab.season, url.season, series?.season);
+  const episode = urlEpisodeKnown
+    ? url.episode
+    : firstNumber(label?.episode, pageEpisode(pageBits), url.episode, tab.episode, series?.episode);
+  const episodeName = label?.episodeName || pageEpisodeName(pageBits) || tab.episodeName;
+  const year = firstNumber(pageTitle?.year, tab.year, slug?.year);
+
+  let title = "";
+  const reasons: string[] = [];
+  if (site === "crunchyroll" && series && !series.useless && series.title) {
+    title = series.title;
+    reasons.push("Series name from the series link.");
+  } else if (pageTitle && !pageTitle.useless && pageTitle.title && !(!tab.useless && tab.title && !titlesAgree(tab.title, pageTitle.title))) {
+    title = pageTitle.title;
+    reasons.push("Title from the text on or near the player.");
+  } else if (!tab.useless && tab.title) {
+    title = tab.title;
+    reasons.push("Title from the tab.");
+  } else if (slug && !slug.useless && slug.title) {
+    title = slug.title;
+    reasons.push("Title from the address.");
+  }
+
+  const tabUseful = !tab.useless && Boolean(tab.title);
+  const pageUseful = Boolean(pageTitle && !pageTitle.useless && pageTitle.title);
+  const slugUseful = Boolean(slug && !slug.useless && slug.title);
+  const seriesUseful = Boolean(series && !series.useless && series.title);
+
+  const agreements: string[] = [];
+  if (tabUseful && pageUseful && titlesAgree(tab.title, pageTitle!.title)) agreements.push("tab and page");
+  if (tabUseful && slugUseful && titlesAgree(tab.title, slug!.title)) agreements.push("tab and address");
+  if (pageUseful && slugUseful && titlesAgree(pageTitle!.title, slug!.title)) agreements.push("page and address");
+  if (seriesUseful && tabUseful && titlesAgree(series!.title, tab.title)) agreements.push("series link and tab");
+  if (seriesUseful && pageUseful && titlesAgree(series!.title, pageTitle!.title)) agreements.push("series link and page");
+
+  const episodeConflict = urlEpisodeKnown ? false : conflicts(numberList(label?.episode, pageEpisode(pageBits), url.episode, tab.episode));
+  const seasonConflict = urlEpisodeKnown ? false : conflicts(numberList(label?.season, pageSeason(pageBits), url.season, tab.season));
+
+  let kind: Detection["kind"] = "unknown";
+  if (episode != null || url.kindHint === "episode" || site === "crunchyroll") kind = "episode";
+  else if (url.kindHint === "movie" || pageBits.some((bit) => (bit.runtimeSeconds ?? 0) >= 60 * 40)) kind = "movie";
+  else if (title) kind = "movie";
+
+  const twoSources = agreements.length > 0;
+  let ask = !twoSources || !title || episodeConflict || seasonConflict;
+  if (kind === "episode" && episode != null && season == null) {
+    ask = true;
+    reasons.push("Episode number is on the page, season is not.");
+  }
+  if (tabUseful && !pageUseful && !slugUseful && !seriesUseful) {
+    ask = true;
+    reasons.push("Only the tab title was found, so it isn't used on its own.");
+  }
+  if (!title) {
+    ask = true;
+    reasons.push("No title text yet. Move the pointer over the player once, or type the title.");
+  }
+  if (episodeConflict) reasons.push("The episode numbers on the page don't match.");
+  if (seasonConflict) reasons.push("The season numbers on the page don't match.");
+  if (twoSources && !ask) reasons.push(`Sources agree (${agreements.join(", ")}).`);
+  if (ask && title && twoSources && !episodeConflict && !seasonConflict && !(kind === "episode" && episode != null && season == null)) {
+    reasons.push("Sources disagree or a source is missing.");
+  }
+
+  const confidence = ask ? "low" : "high";
+  return {
+    site,
+    hostname,
+    pageUrl: input.url,
+    kind,
+    title,
+    year,
+    season,
+    episode,
+    episodeName,
+    confidence,
+    ask,
+    reasons,
+    addressNumber: url.numericId,
+    sources: {
+      tab: tabUseful ? tab.title : undefined,
+      page: pageUseful ? pageTitle!.title : undefined,
+      url: slugUseful ? slug!.title : undefined,
+      series: seriesUseful ? series!.title : undefined,
+    },
+  };
+}
+
+export function episodeIdentity(detection: Pick<Detection, "title" | "season" | "episode" | "kind">, language: string): string {
+  const title = detection.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return [title, detection.kind, detection.season ?? "", detection.episode ?? "", language].join("|");
+}
+
+export function seriesMemoryKey(detection: Pick<Detection, "hostname" | "title">): string {
+  const title = detection.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return `${detection.hostname}|${title}`;
+}
+
+function looksLikePlayerChrome(text: string): boolean {
+  const compact = String(text || "").replace(/\s+/g, "");
+  if (/quality/i.test(compact) && /(server|auto)/i.test(compact)) return true;
+  if (!/\s/.test(text) && compact.length > 24 && /[a-z][A-Z]/.test(text)) return true;
+  if ((compact.match(/[A-Z][a-z]+/g) || []).length >= 4 && !/\s/.test(text)) return true;
+  return false;
+}
+
+function pickPageTitle(bits: TitleParts[], series: TitleParts | undefined, tab: TitleParts): TitleParts | undefined {
+  if (series && !series.useless && series.title) return series;
+  const titled = bits.filter((bit) => bit.title && !bit.useless && !looksLikePlayerChrome(bit.title));
+  if (!tab.useless && tab.title) {
+    const agreed = titled.filter((bit) => titlesAgree(bit.title, tab.title));
+    if (agreed.length) {
+      agreed.sort((a, b) => scoreTitle(b) - scoreTitle(a));
+      return agreed[0];
+    }
+  }
+  titled.sort((a, b) => scoreTitle(b) - scoreTitle(a));
+  return titled[0];
+}
+
+function scoreTitle(bit: TitleParts): number {
+  let score = bit.title.length;
+  if (bit.season != null) score += 20;
+  if (bit.episode != null) score += 20;
+  if (bit.year) score += 5;
+  return score;
+}
+
+function pageSeason(bits: TitleParts[]): number | undefined {
+  return bits.find((bit) => bit.season != null)?.season;
+}
+
+function pageEpisode(bits: TitleParts[]): number | undefined {
+  return bits.find((bit) => bit.episode != null)?.episode;
+}
+
+function pageEpisodeName(bits: TitleParts[]): string | undefined {
+  return bits.find((bit) => bit.episodeName)?.episodeName;
+}
+
+function firstNumber(...values: Array<number | undefined>): number | undefined {
+  return values.find((value) => value != null);
+}
+
+function numberList(...values: Array<number | undefined>): number[] {
+  return values.filter((value): value is number => value != null);
+}
+
+function conflicts(values: number[]): boolean {
+  return new Set(values).size > 1;
+}
+
+/** A tab that is only the site name, a tagline, or "Player" is not a title. */
+export function tabIsGeneric(tabTitle: string, hostname: string): boolean {
+  const norm = normalizeTitle(tabTitle);
+  const token = normalizeTitle(siteToken(hostname));
+  if (!norm) return true;
+  if (norm === "player" || norm === "watch" || norm === token) return true;
+  if (/stream movies|tv shows and anime|tv shows anime/.test(norm) && token && norm.includes(token)) return true;
+  if (token && norm.startsWith(token) && !/\d/.test(tabTitle) && !/\b(season|episode|episodio)\b/i.test(tabTitle)) {
+    return true;
+  }
+  return false;
+}

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bilingual Hero</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img id="logo" src="icons/logo-horizontal-dark.svg" alt="Bilingual Hero" />
+      <button id="theme" class="text" type="button">Light</button>
+      <button id="options" class="icon" type="button" title="Options" aria-label="Options">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+        </svg>
+      </button>
+    </header>
+    <main>
+      <section class="now">
+        <h2 id="detected">No title yet</h2>
+        <p class="status"><span class="dot"></span><span id="reasons">Open a movie or episode.</span></p>
+        <div id="confirm-fields" hidden>
+          <label>Title <input id="title" /></label>
+        </div>
+        <div id="episode-fields" class="episode-grid" hidden>
+          <label>Season <input id="season" inputmode="numeric" /></label>
+          <label>Episode <input id="episode" inputmode="numeric" /></label>
+          <label>Search as season <input id="search-season" inputmode="numeric" /></label>
+        </div>
+        <div class="actions">
+          <button id="use-title" class="primary" type="button" hidden>Use this title</button>
+          <button id="run" class="primary" type="button">Run on this page</button>
+          <button id="always" class="secondary" type="button">Always on this site</button>
+        </div>
+        <p class="warn" id="frames" hidden></p>
+      </section>
+
+      <section id="languages">
+        <h2>This watch session</h2>
+        <label>Subtitle language <select id="read"></select></label>
+        <p class="muted" id="pair-note"></p>
+      </section>
+
+      <section>
+        <h2>Timing <span class="aside" id="timing-plain">Subtitles are in sync</span></h2>
+        <div class="readout">
+          <p id="offset-readout">0.00<small>s</small></p>
+          <button id="reset-offset" class="text" type="button">Reset</button>
+        </div>
+        <div class="slider-wrap">
+          <input id="slider" type="range" min="-10" max="10" step="0.5" value="0" aria-label="Subtitle offset" />
+        </div>
+        <div class="ticks"><span>−10</span><span>0</span><span>+10</span></div>
+        <div class="nudge">
+          <div class="seg">
+            <button id="minus-half" type="button">−0.5</button>
+            <button id="minus-tenth" type="button">−0.1</button>
+          </div>
+          <div class="seg">
+            <button id="plus-tenth" type="button">+0.1</button>
+            <button id="plus-half" type="button">+0.5</button>
+          </div>
+          <label class="exact">
+            <input id="offset-box" inputmode="decimal" aria-label="Exact seconds" placeholder="−1,25" />
+            <span>s</span>
+          </label>
+        </div>
+        <button id="sync-list" class="secondary tap" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><circle cx="12" cy="12" r="4" /></svg>
+          Tap when you hear it
+        </button>
+        <p class="help"><kbd>Alt</kbd>+<kbd>,</kbd> and <kbd>Alt</kbd>+<kbd>.</kbd> nudge 0.1 s. Add <kbd>Shift</kbd> for 0.5 s. Negative means the subtitles appear earlier. Typing a value clears drift correction.</p>
+      </section>
+
+      <section id="look">
+        <h2>Look</h2>
+        <div id="font-choices" class="font-choices"></div>
+        <label>Another font on this computer
+          <input id="custom-font" spellcheck="false" autocomplete="off" placeholder="Family name" />
+        </label>
+        <p id="font-preview" class="font-preview">¿Dónde está? · Hé, daar!</p>
+        <p id="font-note" class="muted"></p>
+        <label class="check"><input id="stream" type="checkbox" /> Stream mode, larger type and a plate</label>
+        <label>Size
+          <input id="font-size" type="range" min="3" max="12" step="0.1" aria-label="Subtitle size" />
+        </label>
+        <div class="look-grid">
+          <label>Text
+            <span class="swatches" id="color-swatches"></span>
+            <input id="color" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Text color" />
+          </label>
+          <label>Outline colour
+            <span class="swatches" id="outline-swatches"></span>
+            <input id="outline-color" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Outline color" />
+          </label>
+        </div>
+        <label>Outline
+          <input id="outline" type="range" min="0" max="8" step="0.5" aria-label="Outline width" />
+        </label>
+        <label>From the bottom
+          <input id="position" type="range" min="0" max="40" step="1" aria-label="Distance from the bottom" />
+        </label>
+        <label class="check"><input id="background" type="checkbox" /> Background plate</label>
+      </section>
+
+      <section>
+        <h2>Subtitles <span class="aside" id="result-count"></span></h2>
+        <p id="quota" class="warn" hidden></p>
+        <div id="results"></div>
+        <div class="text-row">
+          <button id="undo" class="text" type="button">Undo</button>
+          <button id="original" class="text" type="button">Original file</button>
+        </div>
+      </section>
+
+      <details id="files">
+        <summary>Files and encoding <span>Load · Save · Encoding ›</span></summary>
+        <label>Load a file
+          <input id="file" type="file" accept=".srt,.vtt,.ass,.ssa,.zip,text/plain" />
+        </label>
+        <label>Encoding if letters look wrong
+          <select id="encoding">
+            <option value="">Auto</option>
+            <option value="utf-8">UTF-8</option>
+            <option value="utf-16le">UTF-16 LE</option>
+            <option value="utf-16be">UTF-16 BE</option>
+            <option value="windows-1252">Windows-1252</option>
+          </select>
+        </label>
+        <div class="split">
+          <button id="load-file" class="secondary" type="button">Load file</button>
+          <button id="load-translation" class="secondary" type="button">Load translation</button>
+        </div>
+        <div class="split">
+          <button id="save-original" class="secondary" type="button">Save file</button>
+          <button id="save-srt" class="secondary" type="button">Save as .srt</button>
+        </div>
+        <div id="manual"></div>
+      </details>
+    </main>
+    <footer>
+      <p id="library"></p>
+      <p class="credit">Subtitles provided by <a href="https://www.opensubtitles.com" target="_blank" rel="noopener">OpenSubtitles.com</a></p>
+    </footer>
+    <script src="popup.js"></script>
+  </body>
+</html>

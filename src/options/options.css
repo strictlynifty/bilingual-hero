@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  --paper: #14161a;
+  --surface: #1e2127;
+  --field: #101216;
+  --ink: #fafafa;
+  --muted: #b9bec9;
+  --teal: #7cc6e6;
+  --on-accent: #14161a;
+  --line: rgba(255, 255, 255, 0.08);
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+:root.light {
+  color-scheme: light;
+  --paper: #fbfaf7;
+  --surface: #f1eee7;
+  --field: #fff;
+  --ink: #1c1e22;
+  --muted: #4a4f5c;
+  --teal: #0a5a78;
+  --on-accent: #fff;
+  --line: #e4ddd0;
+}
+body { margin: 0 auto; max-width: 760px; padding: 28px 20px 64px; }
+header { border-bottom: 2px solid #f2b46b; padding-bottom: 16px; }
+header img { height: 48px; }
+h1 { font-size: 1.4rem; margin: 8px 0 0; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+section { background: var(--surface); border-radius: 14px; padding: 16px; margin-top: 14px; }
+label { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; color: var(--muted); }
+input, select { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; background: var(--teal); color: var(--on-accent); border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+button.ghost { background: var(--field); color: var(--ink); border: 1px solid var(--line); }
+.note { color: var(--muted); font-size: 13px; }
+.warn { color: #f2b46b; }
+:root.light .warn { color: #8a4300; }
+a { color: var(--teal); }
+.site-footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.site-footer p { margin: 8px 0; }
+.site-footer a { margin-right: 8px; }
+.site-footer .pending-link { color: var(--teal); text-decoration: underline; cursor: default; }
+.site-footer .note { margin-right: 12px; }
+#library-list { display: flex; flex-direction: column; gap: 6px; }
+.item { display: flex; justify-content: space-between; gap: 8px; background: var(--field); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+header .theme-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+.font-choices { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.font-choice { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 8px 10px 8px 12px; position: relative; color: var(--ink); }
+.font-choice .name { font-size: 12px; font-weight: 600; color: var(--muted); }
+.font-choice .sample { display: block; margin-top: 2px; font-size: 16px; font-weight: 600; }
+.font-choice.current { background: rgba(124, 198, 230, 0.16); }
+:root.light .font-choice.current { background: #e3eef2; }
+.font-choice.current::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--teal); }
+.font-preview { margin: 8px 0 0; font-size: 18px; font-weight: 600; }

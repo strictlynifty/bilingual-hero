@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.13
+
+First public source release.
+
+- One subtitle language over the site's own player, for the host of a watch session.
+- Sign in with a free OpenSubtitles account. The app key ships with a release build. The public source keeps a placeholder, and the key is added at build time.
+- Optional SubDL key, saved on this device, with a status line in Options.
+- Options asks for an OpenSubtitles username, not an email, and links to a free account.
+- The credit line is "Subtitles provided by OpenSubtitles.com" in the popup, Options, and the results panel.
+- Firefox 140 or later.
+- A number in a page address is only a hint. It is not treated as proof of the title.
+- Test subtitles are a Creative Commons Attribution 3.0 caption file for Big Buck Bunny, plus original files written for the cases that file does not cover.
+
+## Earlier builds
+
+Builds before 0.1.13 were private working copies. They are not part of this history.

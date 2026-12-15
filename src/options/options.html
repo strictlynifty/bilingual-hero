@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bilingual Hero options</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <header>
+      <img id="logo" src="icons/logo-horizontal-dark.svg" alt="Bilingual Hero" />
+      <h1>Options</h1>
+      <p class="note">Keys and the OpenSubtitles sign-in token are stored on this device, not encrypted. Passwords are not stored.</p>
+      <div class="theme-row"><button id="theme" class="ghost" type="button">Light</button></div>
+    </header>
+
+    <section>
+      <h2>OpenSubtitles</h2>
+      <p class="note">One app key ships with the extension. You sign in with your own free OpenSubtitles account. You do not create an API key.</p>
+      <p id="os-key-state" class="note"></p>
+      <div class="row">
+        <label>Username
+          <input id="os-user" autocomplete="username" aria-describedby="os-user-note" />
+        </label>
+        <label>Password
+          <input id="os-pass" type="password" autocomplete="current-password" />
+        </label>
+      </div>
+      <p id="os-user-note" class="note">Use your OpenSubtitles username, not your email.</p>
+      <p class="note"><a href="https://www.opensubtitles.com" target="_blank" rel="noopener">Make a free account for 20 downloads a day.</a></p>
+      <div class="row">
+        <button id="sign-in" type="button">Sign in</button>
+        <button id="sign-out" class="ghost" type="button">Sign out</button>
+      </div>
+      <p id="os-status" class="note"></p>
+    </section>
+
+    <section>
+      <h2>SubDL</h2>
+      <p class="note">Paste your own free SubDL key. It is not shared and it is not in the extension package.</p>
+      <label>SubDL API key
+        <input id="subdl-key" type="password" autocomplete="off" />
+      </label>
+      <p id="subdl-key-state" class="note" aria-live="polite"></p>
+      <div class="row">
+        <button id="save-keys" type="button">Save keys</button>
+        <button id="clear-subdl" class="ghost" type="button">Remove SubDL key</button>
+      </div>
+      <p class="note">Leave a field blank to keep the key already saved on this device.</p>
+      <p id="key-status" class="note"></p>
+    </section>
+
+    <section>
+      <h2>Subtitle style</h2>
+      <label><input id="stream" type="checkbox" /> Stream mode (larger type and a plate, for a 720p share)</label>
+      <label><input id="signs" type="checkbox" /> Hide on-screen signs</label>
+      <label>Hearing-impaired lines
+        <select id="hi">
+          <option value="exclude">Skip them</option>
+          <option value="include">Include them</option>
+          <option value="only">Only them</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>Size (% of the picture) <input id="font-size" type="number" min="3" max="12" step="0.1" /></label>
+        <label>Text <input id="color" type="color" /></label>
+        <label>Outline <input id="outline" type="number" min="0" max="8" step="0.1" /></label>
+        <label>Outline colour <input id="outline-color" type="color" /></label>
+        <label>From bottom (%) <input id="position" type="number" min="0" max="80" step="1" /></label>
+      </div>
+      <label><input id="background" type="checkbox" /> Background plate</label>
+      <p class="note">Subtitle font</p>
+      <div id="font-choices" class="font-choices"></div>
+      <label>Another font on this computer
+        <input id="custom-font" spellcheck="false" autocomplete="off" placeholder="Family name" />
+      </label>
+      <p id="font-preview" class="font-preview">¿Dónde está? · Hé, daar!</p>
+      <p id="font-note" class="note"></p>
+      <button id="save-style" type="button">Save style</button>
+    </section>
+
+    <section>
+      <h2>Saved subtitles</h2>
+      <p id="space" class="note"></p>
+      <div id="library-list"></div>
+      <div class="row">
+        <button id="clear-library" class="ghost" type="button">Clear saved files</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Watch-session checklist</h2>
+      <ul class="note">
+        <li>Share the Zen window or the whole screen. Subtitles are ordinary page content, so they are part of the picture.</li>
+        <li>If a friend sees a black video, turn off hardware acceleration in Zen and restart. Bilingual Hero does not touch DRM or protected playback.</li>
+        <li>Discord shares are about 720p. Stream mode keeps the line readable at that size.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>About</h2>
+      <p>Subtitles provided by <a href="https://www.opensubtitles.com">OpenSubtitles.com</a>.</p>
+      <p class="note">Bilingual Hero 0.1.13. No analytics. Subtitle files stay on this device unless you save a copy yourself.</p>
+    </section>
+    <!-- Placeholder links have no href until a real URL is filled in. Do not invent one. -->
+    <footer class="site-footer">
+      <p>
+        <a class="pending-link" target="_blank" rel="noopener">Tip this release</a>
+        <span class="note">[Gumroad tip page: URL to be added]</span>
+      </p>
+      <p>
+        <a class="pending-link" target="_blank" rel="noopener">Website</a>
+        <span class="note">[StrictlyNifty website: URL to be added]</span>
+        <a class="pending-link" target="_blank" rel="noopener">GitHub</a>
+        <span class="note">[StrictlyNifty GitHub: URL to be added]</span>
+        <a class="pending-link" target="_blank" rel="noopener">Linktree</a>
+        <span class="note">[StrictlyNifty Linktree: URL to be added]</span>
+      </p>
+      <p>Support the services</p>
+      <p>
+        <a href="https://www.opensubtitles.com/en/support_us" target="_blank" rel="noopener">Support OpenSubtitles</a>
+        <a href="https://subdl.com/pro" target="_blank" rel="noopener">Support SubDL with a Plus plan</a>
+      </p>
+    </footer>
+    <script src="options.js"></script>
+  </body>
+</html>

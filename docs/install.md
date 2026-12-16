@@ -10,9 +10,9 @@ The free download is on Firefox Add-ons, the Chrome Web Store, and GitHub. Those
 
 - Firefox Add-ons: [Firefox Add-ons link: coming once published]
 - Chrome Web Store: [Chrome Web Store link: coming once published]
-- GitHub: [GitHub release: URL to be added]
+- GitHub: [GitHub release: coming once published]
 
-**Tip this release** [Gumroad tip page: URL to be added]
+**[Tip this release](https://strictlynifty.gumroad.com)**
 
 ## Firefox and Zen
 

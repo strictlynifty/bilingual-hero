@@ -12,4 +12,4 @@ The Firefox manifest declares `websiteContent` and `authenticationInfo`. Firefox
 
 The extension does not replace the site's player and does not touch DRM or protected playback.
 
-Support is GitHub Issues [GitHub Issues: URL to be added].
+Support is GitHub Issues https://github.com/strictlynifty/bilingual-hero/issues.

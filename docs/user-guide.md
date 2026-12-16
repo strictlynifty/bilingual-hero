@@ -89,4 +89,4 @@ Support the services:
 - [Support OpenSubtitles](https://www.opensubtitles.com/en/support_us)
 - [Support SubDL with a Plus plan](https://subdl.com/pro)
 
-**Tip this release** [Gumroad tip page: URL to be added]
+**[Tip this release](https://strictlynifty.gumroad.com)**

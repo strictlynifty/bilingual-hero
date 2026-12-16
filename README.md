@@ -10,17 +10,17 @@ The free download is on Firefox Add-ons, the Chrome Web Store, and GitHub. Those
 
 - Firefox Add-ons: [Firefox Add-ons link: coming once published]
 - Chrome Web Store: [Chrome Web Store link: coming once published]
-- GitHub: [GitHub release: URL to be added]
+- GitHub: [GitHub release: coming once published]
 
-**Tip this release** [Gumroad tip page: URL to be added]
+**[Tip this release](https://strictlynifty.gumroad.com)**
 
 Tips welcome. The download on Gumroad is free. Pay what you want, $0 is fine, with a suggested $3 tip.
 
 StrictlyNifty:
 
-- Website [StrictlyNifty website: URL to be added]
-- GitHub [StrictlyNifty GitHub: URL to be added]
-- Linktree [StrictlyNifty Linktree: URL to be added]
+- [Website](https://strictlynifty.xyz)
+- [GitHub](https://github.com/strictlynifty)
+- [Linktree](https://linktr.ee/strictlynifty)
 
 ## What it does
 
@@ -115,4 +115,4 @@ Support the services:
 
 The code is [MIT](LICENSE). The StrictlyNifty name and logo, and the Bilingual Hero name and logo, are not covered by that license. See [TRADEMARKS.md](TRADEMARKS.md).
 
-**Support:** GitHub Issues [GitHub Issues: URL to be added]
+**Support:** GitHub Issues https://github.com/strictlynifty/bilingual-hero/issues

@@ -2,7 +2,7 @@
 
 Bilingual Hero is a general overlay for any video site. It puts one subtitle language over the site's own player for the host of a watch session. It does not translate inside the extension, and it does not add a second subtitle line.
 
-Support and bug reports go to GitHub Issues [GitHub Issues: URL to be added].
+Support and bug reports go to GitHub Issues https://github.com/strictlynifty/bilingual-hero/issues.
 
 The code is MIT. The StrictlyNifty name and logo, and the Bilingual Hero name and logo, are not covered. See [TRADEMARKS.md](../TRADEMARKS.md).
 

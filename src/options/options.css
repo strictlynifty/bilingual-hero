@@ -41,7 +41,7 @@ a { color: var(--teal); }
 .site-footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .site-footer p { margin: 8px 0; }
 .site-footer a { margin-right: 8px; }
-.site-footer .pending-link { color: var(--teal); text-decoration: underline; cursor: default; }
+.site-footer a { color: var(--teal); text-decoration: underline; cursor: default; }
 .site-footer .note { margin-right: 12px; }
 #library-list { display: flex; flex-direction: column; gap: 6px; }
 .item { display: flex; justify-content: space-between; gap: 8px; background: var(--field); border-radius: 8px; padding: 6px 8px; font-size: 13px; }

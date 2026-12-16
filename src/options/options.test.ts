@@ -36,7 +36,11 @@ test("Options keeps the username note, the free-account hint, and the SubDL cont
   assert.match(html, /id="save-keys"/);
   assert.match(html, /id="clear-subdl"/);
   assert.match(html, />Tip this release</);
-  assert.match(html, /\[Gumroad tip page: URL to be added\]/);
+  assert.match(html, /href="https:\/\/strictlynifty\.gumroad\.com"[^>]*>Tip this release</);
+  assert.match(html, /href="https:\/\/strictlynifty\.xyz"/);
+  assert.match(html, /href="https:\/\/github\.com\/strictlynifty"/);
+  assert.match(html, /href="https:\/\/linktr\.ee\/strictlynifty"/);
+  assert.doesNotMatch(html, /URL to be added/);
   assert.match(html, /href="https:\/\/www\.opensubtitles\.com\/en\/support_us"/);
   assert.match(html, />Support OpenSubtitles</);
   assert.match(html, /href="https:\/\/subdl\.com\/pro"/);

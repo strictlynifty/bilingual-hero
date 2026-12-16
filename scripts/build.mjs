@@ -19,7 +19,6 @@ const hostPermissions = [
   "*://api.opensubtitles.com/*",
   "*://vip-api.opensubtitles.com/*",
   "*://*.opensubtitles.com/*",
-  "*://*.opensubtitles.org/*",
   "*://api.subdl.com/*",
   "*://dl.subdl.com/*",
   "*://*.subdl.com/*",

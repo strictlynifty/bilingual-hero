@@ -130,3 +130,44 @@ test("fullscreenchange reparents into a container and restores on exit", () => {
     assert.ok(added[0].cues.length > 0);
   });
 });
+
+test("a player rebuild that drops the overlay attaches the same host again", () => {
+  withPage(({ window }) => {
+    const overlay = new Overlay();
+    const video = window.document.createElement("video");
+    window.document.body.append(video);
+    overlay.setVideo(video);
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    assert.ok(host);
+    host.remove();
+    assert.equal(host.isConnected, false);
+    overlay.setVideo(video);
+    assert.equal(host.isConnected, true);
+    assert.equal(host.parentElement, window.document.documentElement);
+    assert.equal(window.document.querySelectorAll("#bilingual-hero-overlay").length, 1);
+  });
+});
+
+test("the on-video button moves aside a top-right player control", () => {
+  withPage(({ window }) => {
+    const overlay = new Overlay();
+    const player = window.document.createElement("div");
+    const video = window.document.createElement("video");
+    const control = window.document.createElement("button");
+    player.append(video, control);
+    window.document.body.append(player);
+    const box = (el: Element, width: number, height: number, top: number, left: number) => {
+      (el as HTMLElement).getBoundingClientRect = () => ({
+        width, height, top, left, right: left + width, bottom: top + height, x: left, y: top, toJSON() { return {}; },
+      }) as DOMRect;
+    };
+    box(video, 1280, 720, 0, 0);
+    box(control, 40, 40, 16, 1220);
+    overlay.setVideo(video);
+    overlay.apply({ action: "render", cues: [cue] });
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    const mark = host?.shadowRoot?.querySelector(".mark");
+    assert.ok(mark);
+    assert.equal(mark.classList.contains("clear"), true);
+  });
+});

@@ -1,4 +1,4 @@
-import { detectTitle, type DetectInput } from "../detect/detect.ts";
+import { detectTitle, tabIsGeneric, type DetectInput } from "../detect/detect.ts";
 import { looksLikeAd } from "../detect/normalize.ts";
 import type { Detection, SiteTrackInfo } from "../shared/types.ts";
 
@@ -75,10 +75,15 @@ function collectInput(doc: Document, video: HTMLVideoElement | null): DetectInpu
       push(playerTexts, el.textContent);
     }
   }
-  const hintedTitle = siteTitleHint(doc, hostname);
+  const hintedRaw = siteTitleHint(doc, hostname);
+  const netflix = hostname.endsWith("netflix.com") ? splitNetflixTitle(hintedRaw) : { title: hintedRaw, episodeLabel: "" };
+  const hintedTitle = genericSiteTitle(netflix.title, hostname) ? "" : netflix.title;
   if (hintedTitle) push(pageTexts, hintedTitle);
   let seriesLinkText = "";
   let episodeLabel = "";
+  if (hostname.endsWith("netflix.com")) {
+    episodeLabel = netflix.episodeLabel || episodeHint(doc, hostname);
+  }
   if (hostname.endsWith("crunchyroll.com")) {
     const link = [...doc.querySelectorAll('a[href*="/series/"]')].find((node) => {
       const el = htmlElement(node);
@@ -119,15 +124,32 @@ function hostnameOf(href: string): string {
 }
 
 /** Player title hooks. Crunchyroll still uses its series link below. */
-function siteTitleHint(doc: Document, hostname: string): string {
+function titleSelectors(hostname: string): string[] {
   const host = hostname.replace(/^www\./, "");
-  const selectors = host.endsWith("netflix.com")
-    ? ['[data-uia="video-title"]', ".watch-video--player-view h4", ".watch-video h4"]
-    : host.endsWith("disneyplus.com")
-      ? ['[data-testid="playback-title"]', ".title-field", '[class*="title-field"]']
-      : host.endsWith("hulu.com")
-        ? [".PlayerMetadata__titleText", '[class*="PlayerMetadata"] [class*="titleText"]', '[class*="MetadataTitle"]']
-        : [];
+  if (host.endsWith("netflix.com")) {
+    return ['[data-uia="video-title"]', ".watch-video--player-view h4", ".watch-video h4"];
+  }
+  if (host.endsWith("disneyplus.com")) return ['[data-testid="playback-title"]', ".title-field", '[class*="title-field"]'];
+  if (host.endsWith("hulu.com")) return [".PlayerMetadata__titleText", '[class*="PlayerMetadata"] [class*="titleText"]', '[class*="MetadataTitle"]'];
+  return [];
+}
+
+function siteTitleHint(doc: Document, hostname: string): string {
+  return hintText(doc, titleSelectors(hostname), true);
+}
+
+function episodeHint(doc: Document, hostname: string): string {
+  const text = hintText(doc, ['[data-uia="episode-title"]', '[data-uia="video-episode"]'], true);
+  return formatEpisodeLabel(text);
+}
+
+/**
+ * Netflix keeps the show name in the player bar and often fades that bar
+ * (opacity 0 or aria-hidden) until the pointer moves. A visible hook wins.
+ * A hook that is only faded, not display:none, still counts.
+ */
+function hintText(doc: Document, selectors: string[], allowFaded: boolean): string {
+  const found: HTMLElement[] = [];
   for (const selector of selectors) {
     let nodes: NodeListOf<Element>;
     try {
@@ -137,12 +159,43 @@ function siteTitleHint(doc: Document, hostname: string): string {
     }
     for (const node of nodes) {
       const el = htmlElement(node);
-      if (!el || inSkippedContainer(el) || !isElementVisible(el)) continue;
-      const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (text && text.length <= 220) return text;
+      if (!el || inSkippedContainer(el)) continue;
+      found.push(el);
     }
   }
-  return "";
+  const visible = found.find((el) => isElementVisible(el) && hintLabel(el));
+  if (visible) return hintLabel(visible);
+  if (!allowFaded) return "";
+  const faded = found.find((el) => !isDisplayNone(el) && hintLabel(el));
+  return faded ? hintLabel(faded) : "";
+}
+
+function hintLabel(el: HTMLElement): string {
+  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  return text.length > 0 && text.length <= 220 ? text : "";
+}
+
+function splitNetflixTitle(raw: string): { title: string; episodeLabel: string } {
+  const text = raw.replace(/\s+/g, " ").trim();
+  const match = text.match(/^(.*?)\s+E(\d{1,3})\b(?:\s*[:.\-–—]?\s*(.+))?$/i);
+  if (match && match[1].trim().length >= 2) {
+    const name = match[3]?.trim();
+    return { title: match[1].trim(), episodeLabel: name ? `E${match[2]} - ${name}` : `E${match[2]}` };
+  }
+  return { title: text, episodeLabel: "" };
+}
+
+function formatEpisodeLabel(raw: string): string {
+  const text = raw.replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  const match = text.match(/^(?:E|Ep|Episode)\s*(\d{1,3})\b(?:\s*[:.\-–—]?\s*(.+))?$/i);
+  if (!match) return "";
+  const name = match[2]?.trim();
+  return name ? `E${match[1]} - ${name}` : `E${match[1]}`;
+}
+
+function genericSiteTitle(title: string, hostname: string): boolean {
+  return Boolean(title) && tabIsGeneric(title, hostname.replace(/^www\./, ""));
 }
 
 function htmlElement(node: Element): HTMLElement | null {
@@ -180,6 +233,17 @@ function matchesSkip(el: Element): boolean {
 function classText(el: Element): string {
   const value = (el as HTMLElement).className;
   return typeof value === "string" ? value : "";
+}
+
+function isDisplayNone(el: HTMLElement): boolean {
+  const view = el.ownerDocument.defaultView;
+  let node: HTMLElement | null = el;
+  while (node) {
+    const style = view?.getComputedStyle(node);
+    if (style?.display === "none") return true;
+    node = node.parentElement;
+  }
+  return false;
 }
 
 function isElementVisible(el: HTMLElement): boolean {

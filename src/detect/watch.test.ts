@@ -165,6 +165,39 @@ test("watch free and the episode number come off the tab title", () => {
   assert.equal(repaired.episode, 1);
 });
 
+test("a Netflix tab name is not used when the player title is missing", () => {
+  const repaired = repairFromTab({
+    site: "movie",
+    hostname: "netflix.com",
+    pageUrl: "https://www.netflix.com/watch/70196252",
+    kind: "unknown",
+    title: "",
+    confidence: "low",
+    ask: true,
+    reasons: [],
+    sources: {},
+  }, "https://www.netflix.com/watch/70196252", "Netflix");
+  assert.equal(repaired.title, "");
+  assert.notEqual(repaired.title, "Netflix");
+});
+
+test("a detected Netflix site name does not replace a show title", () => {
+  const repaired = repairFromTab({
+    site: "movie",
+    hostname: "netflix.com",
+    pageUrl: "https://www.netflix.com/watch/70196252",
+    kind: "episode",
+    title: "Breaking Bad",
+    episode: 1,
+    confidence: "low",
+    ask: true,
+    reasons: [],
+    sources: { page: "Breaking Bad" },
+  }, "https://www.netflix.com/watch/70196252", "Netflix");
+  assert.equal(repaired.title, "Breaking Bad");
+  assert.equal(repaired.episode, 1);
+});
+
 test("a saved top page is ignored when the episode address changes", () => {
   const top = {
     site: "crunchyroll" as const,

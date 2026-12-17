@@ -56,6 +56,38 @@ test("Netflix ignores a visible and a hidden OneTrust cookie heading and uses th
   assert.equal(JSON.stringify(found.detection).includes(COOKIE), false);
 });
 
+test("a faded Netflix player title is used and the generic Netflix tab is not", () => {
+  const doc = page("https://www.netflix.com/watch/70196252", `
+    <h1 id="logo-text">Netflix</h1>
+    <div class="watch-video watch-video--player-view" aria-hidden="true" style="opacity:0">
+      <video id="player"></video>
+      <div data-uia="video-title" id="show"><h4>Breaking Bad E1 Pilot</h4></div>
+    </div>
+  `, "Netflix");
+  box(doc.getElementById("logo-text")!, 120, 28, 8, 8);
+  box(doc.getElementById("player")!, 1280, 720, 40, 0);
+  const found = readPage(doc);
+  assert.equal(found.detection.title, "Breaking Bad");
+  assert.notEqual(found.detection.title, "Netflix");
+  assert.equal(found.detection.episode, 1);
+  assert.equal(found.detection.episodeName, "Pilot");
+});
+
+test("a separate faded Netflix episode line still names the show", () => {
+  const doc = page("https://www.netflix.com/watch/70196252", `
+    <div class="watch-video" style="opacity:0" aria-hidden="true">
+      <video id="player"></video>
+      <h4 data-uia="video-title" id="show">Breaking Bad</h4>
+      <span data-uia="episode-title" id="episode">E1 Pilot</span>
+    </div>
+  `, "Netflix");
+  box(doc.getElementById("player")!, 1280, 720, 0, 0);
+  const found = readPage(doc);
+  assert.equal(found.detection.title, "Breaking Bad");
+  assert.equal(found.detection.episode, 1);
+  assert.notEqual(found.detection.title, "Netflix");
+});
+
 test("hidden, zero-size, and aria-hidden headings are not the title", () => {
   const doc = page("https://www.netflix.com/watch/80002479", `
     <h1 id="ghost" style="opacity:0">Wrong Show</h1>

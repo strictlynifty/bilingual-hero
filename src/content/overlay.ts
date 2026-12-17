@@ -84,15 +84,19 @@ export class Overlay {
   }
 
   setVideo(video: HTMLVideoElement | null): void {
-    if (this.video === video) return;
-    this.video?.removeEventListener("timeupdate", this.onTime);
-    this.video?.removeEventListener("seeked", this.onTime);
-    this.video?.removeEventListener("loadedmetadata", this.onLayout);
-    this.video = video;
+    const same = this.video === video;
+    const detached = !this.host.isConnected;
+    if (same && !detached) return;
+    if (!same) {
+      this.video?.removeEventListener("timeupdate", this.onTime);
+      this.video?.removeEventListener("seeked", this.onTime);
+      this.video?.removeEventListener("loadedmetadata", this.onLayout);
+      this.video = video;
+      video?.addEventListener("timeupdate", this.onTime);
+      video?.addEventListener("seeked", this.onTime);
+      video?.addEventListener("loadedmetadata", this.onLayout);
+    }
     this.raiseHost = true;
-    video?.addEventListener("timeupdate", this.onTime);
-    video?.addEventListener("seeked", this.onTime);
-    video?.addEventListener("loadedmetadata", this.onLayout);
     this.place();
     this.paint();
   }
@@ -322,30 +326,9 @@ export class Overlay {
   private placeMark(): void {
     const video = this.video;
     if (!video) return;
-    if (this.placementVideo !== video) {
-      this.placementVideo = video;
-      this.placeLower = false;
-    }
-    if (!this.placeLower && this.topRightHasControl(video)) this.placeLower = true;
-    this.mark.classList.toggle("lower", this.placeLower);
-    this.panel.classList.toggle("lower", this.placeLower);
-  }
-
-  private topRightHasControl(video: HTMLVideoElement): boolean {
-    const videoRect = video.getBoundingClientRect();
-    if (videoRect.width < 1) return false;
-    const scope = video.parentElement?.parentElement ?? video.parentElement ?? document.body;
-    const nodes = scope.querySelectorAll("button, a, [role='button'], [class*='control' i], [class*='quality' i], [class*='audio' i], [class*='subtitle' i], [class*='cast' i], [class*='server' i]");
-    for (const node of nodes) {
-      if (!(node instanceof HTMLElement) || node === this.host || this.host.contains(node)) continue;
-      const rect = node.getBoundingClientRect();
-      if (rect.width < 8 || rect.height < 8 || rect.width > videoRect.width * 0.55) continue;
-      const inCorner = rect.top < videoRect.top + videoRect.height * 0.28
-        && rect.left < videoRect.right
-        && rect.right > videoRect.right - Math.min(160, videoRect.width * 0.3);
-      if (inCorner) return true;
-    }
-    return false;
+    const blocked = occupiesPlayerCorner(video, this.host);
+    this.mark.classList.toggle("clear", blocked);
+    this.panel.classList.toggle("clear", blocked);
   }
 
   private toggleMenu(line: HTMLButtonElement, cue: Cue): void {
@@ -516,8 +499,6 @@ export class Overlay {
   private recentlyMoved = false;
   private idleTimer = 0;
   private controlTimer = 0;
-  private placementVideo: HTMLVideoElement | null = null;
-  private placeLower = false;
 
   private async pickResult(key: string): Promise<void> {
     const browser = browserApi();
@@ -789,6 +770,66 @@ function el(tag: string, className: string): HTMLElement {
   return node;
 }
 
+const CORNER_QUERY = "button, a, [role='button'], [data-uia], [class*='button' i], [class*='control' i], [class*='nfplayer' i]";
+
+/** True when a player control sits in the same top-right slot as the on-video button. */
+export function occupiesPlayerCorner(video: HTMLVideoElement, ignore: HTMLElement | null): boolean {
+  const videoRect = video.getBoundingClientRect();
+  if (videoRect.width < 1 || videoRect.height < 1) return false;
+  const zone = {
+    left: videoRect.right - 88,
+    right: videoRect.right + 8,
+    top: videoRect.top - 8,
+    bottom: videoRect.top + 72,
+  };
+  const scope = playerScope(video);
+  for (const node of queryDeep(scope, CORNER_QUERY)) {
+    if (node.nodeType !== 1) continue;
+    const el = node as HTMLElement;
+    if (ignore && (el === ignore || ignore.contains(el))) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 8 || rect.height < 8 || rect.width > videoRect.width * 0.5) continue;
+    const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+    if (style && (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0)) continue;
+    const overlaps = rect.right > zone.left && rect.left < zone.right && rect.bottom > zone.top && rect.top < zone.bottom;
+    if (overlaps) return true;
+  }
+  return false;
+}
+
+function playerScope(video: HTMLVideoElement): ParentNode {
+  let node = video.parentElement;
+  let scope: HTMLElement = node ?? video.ownerDocument.body;
+  let hops = 0;
+  while (node && hops < 6 && node !== video.ownerDocument.body && node !== video.ownerDocument.documentElement) {
+    scope = node;
+    node = node.parentElement;
+    hops += 1;
+  }
+  return scope;
+}
+
+function queryDeep(root: ParentNode, selector: string): Element[] {
+  const found: Element[] = [];
+  const visit = (node: ParentNode) => {
+    let matches: NodeListOf<Element>;
+    try {
+      matches = node.querySelectorAll(selector);
+    } catch {
+      return;
+    }
+    matches.forEach((el) => found.push(el));
+    const all = node.querySelectorAll("*");
+    if (found.length > 400) return;
+    all.forEach((el) => {
+      const shadow = (el as HTMLElement).shadowRoot;
+      if (shadow) visit(shadow);
+    });
+  };
+  visit(root);
+  return found;
+}
+
 export function offsetLabel(sync: SyncState): string {
   return `${formatOffset(sync.offset)}${driftActive(sync) ? " · drift on" : ""}`;
 }
@@ -812,14 +853,14 @@ const CSS = `
 .notice { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: 80%; pointer-events: none; background: rgba(20,22,26,.86); color: #fafafa; border: 1px solid rgba(255,255,255,.08); font-size: 12.5px; padding: 6px 12px; border-radius: 8px; }
 .mark { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.28); border-radius: 12px; background: transparent; box-shadow: 0 2px 8px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity 250ms ease, border-color 120ms ease; }
 .mark img { width: 32px; height: 26px; display: block; object-fit: contain; pointer-events: none; }
-.mark.lower { top: auto; bottom: 16%; }
+.mark.clear { right: 76px; }
 .mark.visible { opacity: 1; pointer-events: auto; transition-duration: 150ms; }
 .mark:hover { border-color: rgba(255,255,255,.7); }
 .mark:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid #7cc6e6; outline-offset: 2px; }
 .mark[aria-expanded="true"] { border-color: rgba(242,180,107,.95); }
 .mark[aria-expanded="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 3px; height: 2px; border-radius: 1px; background: #f2b46b; z-index: 1; }
 .panel { position: absolute; right: 12px; top: 56px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 68px); display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; background: rgba(20,22,26,.94); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); color: #fafafa; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.5); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color-scheme: dark; }
-.panel.lower { top: auto; bottom: calc(16% + 48px); }
+.panel.clear { right: 76px; }
 @supports not (backdrop-filter: blur(1px)) { .panel { background: #1e2127; } }
 .panel-fill { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
 .panel-head { display: flex; align-items: center; gap: 8px; padding: 12px 8px 8px 16px; }

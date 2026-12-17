@@ -40,7 +40,7 @@ export function detectTitle(input: DetectInput): Detection {
   const label = input.episodeLabel ? extractTitleParts(input.episodeLabel, hostname) : undefined;
   const slug = url.slugTitle ? extractTitleParts(url.slugTitle, hostname) : undefined;
 
-  const pageTitle = pickPageTitle(pageBits, series, tab, hinted, playerBits);
+  const pageTitle = pickPageTitle(pageBits, series, tab, hinted, playerBits, hostname);
   const urlEpisodeKnown = url.season != null && url.episode != null;
   const season = urlEpisodeKnown
     ? url.season
@@ -155,8 +155,10 @@ function looksLikePlayerChrome(text: string): boolean {
   return false;
 }
 
-function usable(bit: TitleParts | undefined): bit is TitleParts {
-  return Boolean(bit && bit.title && !bit.useless && !looksLikePlayerChrome(bit.title) && !looksLikeConsent(bit.title));
+function usable(bit: TitleParts | undefined, hostname = ""): bit is TitleParts {
+  return Boolean(
+    bit && bit.title && !bit.useless && !looksLikePlayerChrome(bit.title) && !looksLikeConsent(bit.title) && !tabIsGeneric(bit.title, hostname),
+  );
 }
 
 function pickPageTitle(
@@ -165,11 +167,12 @@ function pickPageTitle(
   tab: TitleParts,
   hinted: TitleParts | undefined,
   playerBits: TitleParts[],
+  hostname = "",
 ): TitleParts | undefined {
-  if (usable(series)) return series;
-  if (usable(hinted)) return hinted;
-  const titled = bits.filter(usable);
-  const near = playerBits.filter(usable);
+  if (usable(series, hostname)) return series;
+  if (usable(hinted, hostname)) return hinted;
+  const titled = bits.filter((bit) => usable(bit, hostname));
+  const near = playerBits.filter((bit) => usable(bit, hostname));
   if (!tab.useless && tab.title) {
     const agreed = [...near, ...titled].filter((bit) => titlesAgree(bit.title, tab.title));
     if (agreed.length) {

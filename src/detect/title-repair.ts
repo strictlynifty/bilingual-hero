@@ -1,4 +1,5 @@
 import type { Detection } from "../shared/types.ts";
+import { tabIsGeneric } from "./detect.ts";
 import { extractTitleParts, looksLikeHostname } from "./normalize.ts";
 
 export function weakDetectedTitle(title: string): boolean {
@@ -99,8 +100,20 @@ export function mergeFrameWithTop(frame: Detection, top?: Detection): Detection 
   };
 }
 
+function hostOf(raw: string, fallback: string): string {
+  try {
+    return new URL(raw).hostname.replace(/^www\./, "");
+  } catch {
+    return fallback;
+  }
+}
+
 /** Use the tab's title and address when the frame that holds the video has a weak title. */
 export function repairFromTab(detection: Detection, tabUrl: string, tabTitleRaw: string): Detection {
+  const host = hostOf(tabUrl, detection.hostname);
+  if (detection.title && tabIsGeneric(detection.title, host)) {
+    detection = { ...detection, title: "", ask: true, confidence: "low" };
+  }
   const fromTitle = extractTitleParts(detection.title);
   if (fromTitle.title && (fromTitle.title !== detection.title || detection.season == null || detection.episode == null)) {
     detection = {
@@ -113,12 +126,13 @@ export function repairFromTab(detection: Detection, tabUrl: string, tabTitleRaw:
   const tabParts = extractTitleParts(tabTitleRaw);
   const tabTitle = cleanBrowserTitle(tabTitleRaw);
   const slug = slugFromTabUrl(tabUrl);
+  const tabUseful = Boolean(tabTitle) && !weakDetectedTitle(tabTitle) && !tabIsGeneric(tabTitleRaw, host) && !tabIsGeneric(tabTitle, host);
   let next = detection;
   if (weakDetectedTitle(detection.title)) {
-    if (weakDetectedTitle(tabTitle) && !slug) {
+    if (!tabUseful && !slug) {
       next = { ...detection, title: "", ask: true, confidence: "low" };
     } else {
-      const title = !weakDetectedTitle(tabTitle) ? tabTitle : slug;
+      const title = tabUseful ? tabTitle : slug;
       const agree = Boolean(tabTitle && slug && titlesLooselyAgree(tabTitle, slug));
       next = {
         ...detection,
@@ -130,7 +144,7 @@ export function repairFromTab(detection: Detection, tabUrl: string, tabTitleRaw:
           : ["Title from the tab.", "Only the tab title was found, so it isn't used on its own."],
       };
     }
-  } else if (tabTitle && !weakDetectedTitle(tabTitle) && !titlesLooselyAgree(detection.title, tabTitle)) {
+  } else if (tabUseful && !titlesLooselyAgree(detection.title, tabTitle)) {
     const slugAgrees = Boolean(slug && titlesLooselyAgree(tabTitle, slug));
     if (slugAgrees) {
       next = {

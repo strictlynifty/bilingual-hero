@@ -80,11 +80,19 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
 }
 
 function findEocd(bytes: Uint8Array): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start = Math.max(0, bytes.length - 22 - 0xffff);
   for (let i = bytes.length - 22; i >= start; i--) {
-    if (bytes[i] === 0x50 && bytes[i + 1] === 0x4b && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
-      return i;
-    }
+    if (bytes[i] !== 0x50 || bytes[i + 1] !== 0x4b || bytes[i + 2] !== 0x05 || bytes[i + 3] !== 0x06) continue;
+    if (i + 22 > bytes.length) continue;
+    const commentLength = view.getUint16(i + 20, true);
+    if (i + 22 + commentLength > bytes.length) continue;
+    const entryCount = view.getUint16(i + 10, true);
+    const centralOffset = view.getUint32(i + 16, true);
+    if (entryCount === 0) return i;
+    if (centralOffset + 4 > bytes.length) continue;
+    if (view.getUint32(centralOffset, true) !== 0x02014b50) continue;
+    return i;
   }
   return -1;
 }

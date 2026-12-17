@@ -84,6 +84,33 @@ test("SubDL rows keep the host page and a download URL", () => {
   assert.equal(documented[0].featureTitle?.includes("North Pier"), true);
 });
 
+test("Breaking Bad S1E1 keeps that season and a season pack, and drops other seasons", () => {
+  const results = parseSubdlSearch({
+    subtitles: [
+      { release_name: "Breaking Bad S01E01 Pilot", url: "/s1e1.zip", season: 1, episode: 1 },
+      { release_name: "Breaking Bad S02E01", url: "/s2e1.zip", season: 2, episode: 1 },
+      { release_name: "Breaking Bad S03E01", url: "/s3e1.zip", season: 3, episode: 1 },
+      { release_name: "Breaking Bad S05E01", url: "/s5e1.zip", season: 5, episode: 1 },
+      { release_name: "Breaking.Bad.S05E01.720p", url: "/s5name.zip" },
+      { release_name: "Breaking Bad S01 Complete", url: "/s1pack.zip", season: 1, full_season: true },
+      { release_name: "Breaking Bad Season 1", url: "/s1word.zip", full_season: true },
+      { release_name: "Breaking Bad - 01", url: "/seasonless.zip" },
+      { release_name: "Breaking Bad Season 5 Complete", url: "/s5pack.zip", season: 5, full_season: true },
+      { release_name: "Breaking Bad S01E01", url: "/subtitle/sd/pilot.zip?api_key=SECRET123#part", season: 1, episode: 1 },
+    ],
+  }, 1, 1);
+  assert.deepEqual(results.map((row) => row.release), [
+    "Breaking Bad S01E01 Pilot",
+    "Breaking Bad S01 Complete",
+    "Breaking Bad Season 1",
+    "Breaking Bad - 01",
+    "Breaking Bad S01E01",
+  ]);
+  assert.equal(results.some((row) => /S0?[235]E0?1|Season 5/i.test(row.release)), false);
+  assert.equal(results.at(-1)?.fileName, "pilot.zip");
+  assert.equal(results.some((row) => row.fileName.includes("SECRET123") || row.fileName.includes("api_key") || row.fileName.includes("?") || row.fileName.includes("#")), false);
+});
+
 test("ranking prefers the remembered release, then a human file", () => {
   const ranked = rankResults([
     { key: "a", source: "opensubtitles", language: "en", release: "random", releaseGroup: "", fileName: "a.srt", hearingImpaired: false, machineTranslated: false, aiTranslated: true, downloads: 5, pageUrl: "https://example.com/a" },

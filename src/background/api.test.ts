@@ -15,7 +15,8 @@ const store: Record<string, unknown> = {};
 
 const { setAppKeyForTests } = await import("./store.ts");
 setAppKeyForTests("local-test-app-key");
-const { loginOpenSubtitles, downloadOpenSubtitles, searchOpenSubtitles, HostFailure } = await import("./api.ts");
+const { loginOpenSubtitles, downloadOpenSubtitles, downloadSubdl, searchOpenSubtitles, searchSubdl, HostFailure } = await import("./api.ts");
+const { fileExtension, safeFileName } = await import("../parser/to-srt.ts");
 
 interface Call { url: string; method: string; headers: Record<string, string>; body?: string }
 const calls: Call[] = [];
@@ -76,6 +77,59 @@ test("OpenSubtitles search is a GET without Content-Type", async () => {
   assert.equal(new URL(search.url).searchParams.get("query"), "Example");
   assert.equal(search.url.toLowerCase().includes("tmdb"), false);
   assert.equal(search.url.includes("themoviedb"), false);
+});
+
+test("a SubDL download URL keeps the api key out of the file name and the saved name", async () => {
+  const secret = "SECRET123";
+  const zipUrl = `https://dl.subdl.com/subtitle/sd/breaking-bad.zip?api_key=${secret}#part`;
+  (globalThis as unknown as { fetch: unknown }).fetch = async () => new Response(new Uint8Array([80, 75, 3, 4]), { status: 200 });
+  const downloaded = await downloadSubdl(zipUrl);
+  assert.equal(downloaded.fileName, "breaking-bad.zip");
+  assert.equal(downloaded.fileName.includes(secret), false);
+  assert.equal(downloaded.fileName.includes("api_key"), false);
+  assert.equal(downloaded.fileName.includes("?"), false);
+  assert.equal(downloaded.fileName.includes("#"), false);
+  const poisoned = `breaking-bad.zip?api_key=${secret}#part`;
+  const saved = safeFileName("Breaking Bad", 1, 1, "es", fileExtension(poisoned, "zip"));
+  assert.equal(saved, "Breaking Bad S01E01 [es].zip");
+  assert.equal(saved.includes(secret), false);
+  assert.equal(saved.includes("api_key"), false);
+  assert.equal(saved.includes("?"), false);
+  assert.equal(saved.includes("#"), false);
+});
+
+test("SubDL search sends the season and drops other seasons of the same episode", async () => {
+  store.secrets = { subdlKey: "local-test-subdl-key" };
+  try {
+    mockFetch((url) => {
+      if (!url.includes("api.subdl.com")) return { status: 404, body: {} };
+      return {
+        status: 200,
+        body: {
+          subtitles: [
+            { release_name: "Breaking Bad S01E01 Pilot", url: "/s1e1.zip", season: 1, episode: 1 },
+            { release_name: "Breaking Bad S02E01", url: "/s2e1.zip", season: 2, episode: 1 },
+            { release_name: "Breaking Bad S05E01", url: "/s5e1.zip", season: 5, episode: 1 },
+            { release_name: "Breaking Bad S01 Complete", url: "/s1pack.zip", season: 1, full_season: true },
+          ],
+        },
+      };
+    });
+    const results = await searchSubdl({ title: "Breaking Bad", season: 1, episode: 1, kind: "episode", read: "es", fallbacks: [] });
+    const search = calls.find((call) => call.url.includes("api.subdl.com"));
+    assert.ok(search);
+    assert.equal(new URL(search.url).searchParams.get("season_number"), "1");
+    assert.equal(new URL(search.url).searchParams.get("film_name"), "Breaking Bad");
+    assert.deepEqual(results.map((row) => row.release), ["Breaking Bad S01E01 Pilot", "Breaking Bad S01 Complete"]);
+    mockFetch(() => ({ status: 200, body: { subtitles: [] } }));
+    await searchSubdl({ title: "A Movie", kind: "movie", read: "en", fallbacks: [] });
+    const movieSearch = calls.find((call) => call.url.includes("api.subdl.com"));
+    assert.ok(movieSearch);
+    assert.equal(new URL(movieSearch.url).searchParams.get("season_number"), null);
+    assert.equal(new URL(movieSearch.url).searchParams.get("type"), "movie");
+  } finally {
+    delete store.secrets;
+  }
 });
 
 test("a saved app-key override does not replace the built-in key", async () => {

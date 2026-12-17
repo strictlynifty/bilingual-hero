@@ -1,4 +1,5 @@
 import { mergeFrameWithTop, repairFromTab, topPageStillCurrent, weakDetectedTitle } from "../detect/title-repair.ts";
+import { titlesAgree } from "../detect/normalize.ts";
 import { isWatchPage, readyToLoad } from "../detect/watch.ts";
 import { acquireFirstWorking } from "../hosts/acquire.ts";
 import { chooseSubtitleSource } from "../hosts/ladder.ts";
@@ -7,9 +8,10 @@ import { downloadNeedsConfirm, onePerHost, resultMatchesRequest } from "../hosts
 import { searchItYourself } from "../hosts/manual-links.ts";
 import { rankResults } from "../hosts/rank.ts";
 import { episodeIdentity, seriesMemoryKey } from "../detect/detect.ts";
-import { parseSubtitleBytes, type ParsedFile } from "../parser/parse-file.ts";
+import { parseSubtitleBytes } from "../parser/parse-file.ts";
+import { pickParsed } from "../parser/pick-file.ts";
 import type { SubtitleEncoding } from "../parser/encoding.ts";
-import { cuesToSrt, safeFileName } from "../parser/to-srt.ts";
+import { cuesToSrt, fileExtension, safeFileName } from "../parser/to-srt.ts";
 import { browserApi } from "../platform/browser.ts";
 import { activeStyle } from "../shared/defaults.ts";
 import { mergeFrameOrigins } from "../shared/origins.ts";
@@ -39,6 +41,8 @@ interface TabSession {
   /** Tab address the saved top-page detection belongs to. */
   topSeenUrl?: string;
   video?: { playingLong: boolean; tracks: SiteTrackInfo[]; watchLike: boolean };
+  /** Title the user confirmed for this tab, held until the watch URL changes. */
+  confirmedLock?: { urlKey: string; detection: Detection };
 }
 
 const sessions = new Map<number, TabSession>();
@@ -227,6 +231,7 @@ async function handlePage(tabId: number, frameId: number, message: Record<string
   if (previous) previous.video = { playingLong, tracks, watchLike: true };
   detection = mergeFrameWithTop(detection, topPageStillCurrent(previous?.topDetection, previous?.topSeenUrl, tabUrl));
   if (tabUrl) detection = repairFromTab(detection, tabUrl, tabTitle);
+  detection = applyConfirmedLock(previous, detection, tabUrl || detection?.pageUrl || "");
   if (!isWatchPage(tabUrl || detection?.pageUrl || "", { large: true, playingLong })) {
     if (previous?.hasVideo && previous.topUrl === tabUrl && previous.payload?.action !== "idle") return previous.payload;
     return storePayload(tabId, frameId, hasVideo, frameOrigins, tabUrl || detection?.pageUrl, {
@@ -256,6 +261,10 @@ async function handlePage(tabId: number, frameId: number, message: Record<string
       action: "need-languages",
       notice: "Choose the subtitle language.",
     }, [], false);
+  }
+
+  if (message.force !== true && loadedSubtitlesHold(previous, det, tabUrl || det.pageUrl || "")) {
+    return previous!.payload;
   }
 
   if (det.ask || !det.title) {
@@ -373,15 +382,22 @@ async function searchAndLoad(
     fallbacks: settings.fallbacks,
     hearingImpaired: settings.hearingImpaired,
   };
-  const settled = await Promise.allSettled([
-    searchOpenSubtitles(query),
-    secrets.subdlKey ? searchSubdl(query) : Promise.reject(new HostFailure("Add your free SubDL key in Options.")),
-  ]);
+  const subdlKey = secrets.subdlKey?.trim() ?? "";
+  const jobs: Array<Promise<HostResult[]>> = [searchOpenSubtitles(query)];
+  // A missing SubDL key is not a search failure. Options already says the key is unset.
+  if (subdlKey) jobs.push(searchSubdl(query));
+  const settled = await Promise.allSettled(jobs);
   const results: HostResult[] = [];
   const problems: string[] = [];
   for (const item of settled) {
-    if (item.status === "fulfilled") results.push(...item.value);
-    else problems.push(item.reason instanceof Error ? item.reason.message : "Search failed.");
+    if (item.status === "fulfilled") {
+      const rows = subdlKey ? item.value : item.value.filter((row) => row.source !== "subdl");
+      results.push(...rows);
+    } else {
+      const message = item.reason instanceof Error ? item.reason.message : "Search failed.";
+      if (subdlKeyError(message) && !subdlKey) continue;
+      problems.push(message);
+    }
   }
   const filterAs = { ...det, season: searchAs.season, episode: searchAs.episode };
   const ranked = rankResults(results.filter((result) => resultMatchesRequest(result, filterAs)), {
@@ -396,11 +412,14 @@ async function searchAndLoad(
     ? [...ranked].sort((a, b) => Number(a.source !== "subdl") - Number(b.source !== "subdl"))
     : ranked;
   if (ordered.length === 0) {
+    const subdlNoise = /add your free subdl key in options/i;
+    const error = problems.find((item) => subdlKey || !subdlNoise.test(item))
+      || "No subtitles matched. Try another language, load a file, or use Search it yourself.";
     return storePayload(tabId, frameId, hasVideo, frameOrigins, det.pageUrl, {
       ...base,
       detection: trusted,
       action: "error",
-      error: problems[0] || "No subtitles matched. Try another language, load a file, or use Search it yourself.",
+      error,
       results: [],
       quotaWarning: quota.warning,
     }, [], false, episodeIdentity(trusted, settings.read));
@@ -465,7 +484,7 @@ async function downloadResult(result: HostResult, detection: Detection, settings
     : await downloadSubdl(result.subdlPath || "");
   const parsed = await parseSubtitleBytes(downloaded.bytes, downloaded.fileName || result.fileName);
   if (!parsed.ok) throw new HostFailure(parsed.reason);
-  const file = pickParsed(parsed.files, detection.episode);
+  const file = pickParsed(parsed.files, detection.episode, detection.season);
   return saveRecord({
     detection,
     settings,
@@ -516,7 +535,7 @@ async function renderKept(
 async function confirmDetection(tabId: number, body: ConfirmBody): Promise<OverlayPayload> {
   const session = sessions.get(tabId);
   const current = session?.payload.detection;
-  if (!current) return { action: "error", error: "Nothing is detected on this tab yet." };
+  if (!session || !current) return { action: "error", error: "Nothing is detected on this tab yet." };
   const det: Detection = {
     ...current,
     title: body.title.trim() || current.title,
@@ -542,6 +561,10 @@ async function confirmDetection(tabId: number, body: ConfirmBody): Promise<Overl
     confirmed: true,
     updatedAt: Date.now(),
   });
+  session.confirmedLock = {
+    urlKey: normalizeWatchUrl(session.topUrl || session.pageUrl || current.pageUrl || ""),
+    detection: det,
+  };
   return handlePage(tabId, session?.frameId ?? 0, {
     detection: det,
     tracks: [],
@@ -665,7 +688,7 @@ async function importFile(tabId: number | undefined, message: Record<string, unk
   const bytes = toBytes(message.bytes);
   const parsed = await parseSubtitleBytes(bytes, String(message.fileName ?? "subtitles.srt"), message.encoding as SubtitleEncoding | undefined);
   if (!parsed.ok) return { action: "error", error: parsed.reason, detection: det };
-  const file = pickParsed(parsed.files, det.episode);
+  const file = pickParsed(parsed.files, det.episode, det.season);
   const translated = Boolean(message.translated);
   const current = session?.keptId ? await getKept(session.keptId) : null;
   const kept = await saveRecord({
@@ -705,7 +728,7 @@ async function saveCurrent(tabId: number | undefined, which: "original" | "srt")
   if (!det) return { ok: false, error: "Nothing is loaded." };
   if (which === "original") {
     if (!kept?.original) return { ok: false, error: "The site's track has no file to save. Use Save as .srt." };
-    const ext = (kept.fileName.split(".").pop() || kept.format).toLowerCase();
+    const ext = fileExtension(kept.fileName, kept.format);
     await downloadBlob(new Uint8Array(kept.original), safeFileName(det.title, det.season, det.episode, kept.language, ext));
     return { ok: true };
   }
@@ -733,6 +756,82 @@ async function rememberChoice(det: Detection, settings: Settings, kept: KeptReco
   });
 }
 
+function normalizeWatchUrl(raw: string): string {
+  const value = raw.trim();
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    url.search = "";
+    let path = url.pathname;
+    if (path.length > 1) path = path.replace(/\/+$/, "");
+    return `${url.origin}${path}`;
+  } catch {
+    return value.replace(/[#?].*$/, "").replace(/\/+$/, "");
+  }
+}
+
+function sameWatch(left: string, right: string): boolean {
+  const a = normalizeWatchUrl(left);
+  const b = normalizeWatchUrl(right);
+  if (!a || !b) return false;
+  return a === b;
+}
+
+/** Keep a confirmed title until the tab opens a different watch page. */
+function applyConfirmedLock(previous: TabSession | undefined, detection: Detection, tabUrl: string): Detection {
+  if (!previous) return detection;
+  const lock = previous.confirmedLock;
+  if (!lock?.urlKey) return detection;
+  const current = normalizeWatchUrl(tabUrl || detection.pageUrl || "");
+  if (!current) return detection;
+  if (current !== lock.urlKey) {
+    previous.confirmedLock = undefined;
+    return detection;
+  }
+  return {
+    ...lock.detection,
+    hostname: lock.detection.hostname || detection.hostname,
+    pageUrl: tabUrl || detection.pageUrl || lock.detection.pageUrl,
+    ask: false,
+    confidence: "high",
+  };
+}
+
+/** A rescan that is not a confirmed match must not clear subtitles already on screen. */
+function loadedSubtitlesHold(previous: TabSession | undefined, det: Detection, tabUrl: string): boolean {
+  if (!previous || previous.payload.action !== "render") return false;
+  if ((previous.payload.cues?.length ?? 0) === 0 && !previous.keptId) return false;
+  const prevUrl = previous.pageUrl || previous.payload.detection?.pageUrl || previous.confirmedLock?.urlKey || "";
+  if (!sameWatch(prevUrl, tabUrl || det.pageUrl || "")) return false;
+  const prevTitle = previous.payload.detection?.title ?? "";
+  const nextTitle = det.title ?? "";
+  const different = !nextTitle || !titlesAgree(prevTitle, nextTitle);
+  const unconfirmed = !nextTitle || det.ask || det.confidence !== "high";
+  return different && unconfirmed;
+}
+
+function subdlKeyError(text: string | undefined): boolean {
+  return /add your free subdl key in options/i.test(text ?? "");
+}
+
+function shouldKeepRendered(previous: TabSession | undefined, next: OverlayPayload, pageUrl?: string): boolean {
+  if (!previous || previous.payload.action !== "render") return false;
+  if ((previous.payload.cues?.length ?? 0) === 0 && !previous.keptId) return false;
+  const prevUrl = previous.pageUrl || previous.payload.detection?.pageUrl || "";
+  const nextUrl = pageUrl || next.detection?.pageUrl || "";
+  if (!sameWatch(prevUrl, nextUrl)) return false;
+  if (next.action === "render" && ((next.cues?.length ?? 0) > 0 || next.keptId)) return false;
+  if (next.action === "error" && subdlKeyError(next.error)) return true;
+  const prevTitle = previous.payload.detection?.title ?? "";
+  const nextTitle = next.detection?.title ?? "";
+  const different = !nextTitle || !titlesAgree(prevTitle, nextTitle);
+  const unconfirmed = !next.detection || next.detection.ask || next.detection.confidence !== "high" || !nextTitle;
+  const emptyResults = (next.results?.length ?? 0) === 0;
+  const wipes = next.action === "error" || (next.action !== "render" && emptyResults);
+  return different && unconfirmed && wipes;
+}
+
 function storePayload(
   tabId: number,
   frameId: number,
@@ -748,6 +847,7 @@ function storePayload(
   topUrl?: string,
 ): OverlayPayload {
   const previous = sessions.get(tabId);
+  if (shouldKeepRendered(previous, payload, pageUrl)) return previous!.payload;
   sessions.set(tabId, {
     frameId,
     hasVideo,
@@ -765,6 +865,7 @@ function storePayload(
     topDetection: previous?.topDetection,
     topSeenUrl: previous?.topSeenUrl,
     video: previous?.video,
+    confirmedLock: previous?.confirmedLock,
   });
   queueSave(payload.action !== "idle");
   return payload;
@@ -981,16 +1082,6 @@ function mappedNumbers(det: Detection, memory: SeriesMemory | null): { season?: 
     };
   }
   return { season: det.season, episode: det.episode };
-}
-
-function pickParsed(files: ParsedFile[], episode?: number): ParsedFile {
-  if (files.length === 1) return files[0];
-  if (episode != null) {
-    const padded = String(episode).padStart(2, "0");
-    const named = files.find((file) => new RegExp(`(?:^|[^0-9])0?${episode}([^0-9]|$)`).test(file.name) || file.name.includes(padded));
-    if (named) return named;
-  }
-  return [...files].sort((a, b) => b.cues.filter((cue) => !cue.sign).length - a.cues.filter((cue) => !cue.sign).length)[0];
 }
 
 function toView(result: HostResult): ResultView {

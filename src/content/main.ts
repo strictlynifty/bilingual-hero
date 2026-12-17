@@ -1,6 +1,7 @@
 import { browserApi } from "../platform/browser.ts";
 import type { OverlayPayload } from "../shared/messages.ts";
 import { Overlay } from "./overlay.ts";
+import { watchPlayerRebuild } from "./player-watch.ts";
 import { pageSignature, readPage } from "./read-page.ts";
 
 function largeVideo(video: HTMLVideoElement | null): boolean {
@@ -71,6 +72,11 @@ if (!root.__bilingualHero) {
 
   const title = document.querySelector("title");
   if (title) new MutationObserver(schedule).observe(title, { childList: true, subtree: true, characterData: true });
+  watchPlayerRebuild(document, () => {
+    lastSignature = "";
+    settled = false;
+    publish(true);
+  });
   window.setInterval(() => publish(!settled), 1500);
   schedule();
 }

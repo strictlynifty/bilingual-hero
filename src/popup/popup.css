@@ -47,7 +47,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 button:disabled { opacity: 0.45; cursor: default; }
 
 header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 12px; border-bottom: 2px solid #f2b46b; }
-header img { height: 34px; width: auto; display: block; margin-right: auto; }
+header img { height: 34px; width: auto; max-width: 220px; display: block; margin-right: auto; object-fit: contain; }
 .icon { width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 0; }
 .icon:hover { background: var(--surface); color: var(--ink); }
 

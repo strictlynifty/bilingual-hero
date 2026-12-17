@@ -179,7 +179,8 @@ export async function searchSubdl(input: {
   params.set("api_key", apiKey);
   params.set("film_name", input.title);
   params.set("type", input.kind === "movie" ? "movie" : "tv");
-  // SubDL's season and episode filters often hide the episode files and return a season pack.
+  // Season narrows a multi-season show. The episode filter stays off, because SubDL then hides the episode file and returns only a pack.
+  if (typeof input.season === "number" && Number.isFinite(input.season)) params.set("season_number", String(input.season));
   params.set("subs_per_page", "30");
   const languages = subdlLanguageList(input.read, input.fallbacks);
   if (languages) params.set("languages", languages);
@@ -189,13 +190,18 @@ export async function searchSubdl(input: {
     const message = String((body as { error?: string; message?: string }).error || (body as { message?: string }).message || "SubDL search failed.");
     throw new HostFailure(message, response.status, /limit|quota|download/i.test(message));
   }
-  return parseSubdlSearch(body, input.episode);
+  return parseSubdlSearch(body, input.episode, input.season);
 }
 
 export async function downloadSubdl(path: string): Promise<{ bytes: Uint8Array; fileName: string }> {
   const url = subdlDownloadUrl(path);
   const bytes = await fetchBytes(url);
-  const name = decodeURIComponent(url.split("/").pop() || "subtitle.zip");
+  let name = "subtitle.zip";
+  try {
+    const leaf = new URL(url).pathname.split("/").pop() || "";
+    const decoded = decodeURIComponent(leaf).split(/[?#]/)[0].replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").trim();
+    if (decoded) name = decoded;
+  } catch { /* the pathname was not a file name */ }
   return { bytes, fileName: name };
 }
 

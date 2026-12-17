@@ -1,6 +1,6 @@
 # Contributing
 
-Bilingual Hero is a general overlay for any video site. It puts one subtitle language over the site's own player for the host of a watch session. It does not translate inside the extension, and it does not add a second subtitle line.
+Bilingual Hero is a general overlay for any video site. It puts any subtitle language over the site's own player for the host of a watch session. It does not translate inside the extension, and it does not add a second subtitle line.
 
 Support and bug reports go to GitHub Issues https://github.com/strictlynifty/bilingual-hero/issues.
 

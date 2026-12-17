@@ -51,7 +51,7 @@ function manifest(browserName) {
     manifest_version: 3,
     name: "Bilingual Hero",
     version,
-    description: "One subtitle language over the site's own player, for the host of a watch session.",
+    description: "Any subtitle language over the site's own player, for the host of a watch session.",
     action: {
       default_title: "Bilingual Hero",
       default_popup: "popup.html",

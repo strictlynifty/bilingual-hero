@@ -130,6 +130,24 @@ test("opens a ZIP of an ASS file and refuses a ZIP with no subtitles", async () 
   if (!refused.ok) assert.equal(refused.reason, "This ZIP has no subtitle files.");
 });
 
+test("a ZIP with bytes after the central directory still opens", async () => {
+  const srt = Buffer.from("1\n00:00:01,000 --> 00:00:02,000\nPilot\n");
+  const zipped = zipStore([{ name: "Show.S01E01.srt", data: srt }]);
+  const trailing = Buffer.concat([zipped, Buffer.from("trailing-after-central-directory")]);
+  const parsed = await parseSubtitleBytes(trailing, "pack.zip");
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) assert.equal(parsed.files[0].cues[0].text, "Pilot");
+
+  const fake = Buffer.alloc(22);
+  fake.writeUInt32LE(0x06054b50, 0);
+  fake.writeUInt16LE(1, 10);
+  fake.writeUInt32LE(0xffffffff, 16);
+  const withFake = Buffer.concat([zipped, Buffer.from("ORPHEUS"), fake]);
+  const again = await parseSubtitleBytes(withFake, "pack.zip");
+  assert.equal(again.ok, true);
+  if (again.ok) assert.equal(again.files[0].cues[0].text, "Pilot");
+});
+
 test("refuses RAR and 7z in plain language", async () => {
   const rar = await parseSubtitleBytes(Uint8Array.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07]), "a.rar");
   assert.equal(rar.ok, false);

@@ -8,7 +8,8 @@ import { downloadNeedsConfirm, onePerHost, resultMatchesRequest } from "../hosts
 import { searchItYourself } from "../hosts/manual-links.ts";
 import { rankResults } from "../hosts/rank.ts";
 import { episodeIdentity, seriesMemoryKey } from "../detect/detect.ts";
-import { parseSubtitleBytes, type ParsedFile } from "../parser/parse-file.ts";
+import { parseSubtitleBytes } from "../parser/parse-file.ts";
+import { pickParsed } from "../parser/pick-file.ts";
 import type { SubtitleEncoding } from "../parser/encoding.ts";
 import { cuesToSrt, fileExtension, safeFileName } from "../parser/to-srt.ts";
 import { browserApi } from "../platform/browser.ts";
@@ -483,7 +484,7 @@ async function downloadResult(result: HostResult, detection: Detection, settings
     : await downloadSubdl(result.subdlPath || "");
   const parsed = await parseSubtitleBytes(downloaded.bytes, downloaded.fileName || result.fileName);
   if (!parsed.ok) throw new HostFailure(parsed.reason);
-  const file = pickParsed(parsed.files, detection.episode);
+  const file = pickParsed(parsed.files, detection.episode, detection.season);
   return saveRecord({
     detection,
     settings,
@@ -687,7 +688,7 @@ async function importFile(tabId: number | undefined, message: Record<string, unk
   const bytes = toBytes(message.bytes);
   const parsed = await parseSubtitleBytes(bytes, String(message.fileName ?? "subtitles.srt"), message.encoding as SubtitleEncoding | undefined);
   if (!parsed.ok) return { action: "error", error: parsed.reason, detection: det };
-  const file = pickParsed(parsed.files, det.episode);
+  const file = pickParsed(parsed.files, det.episode, det.season);
   const translated = Boolean(message.translated);
   const current = session?.keptId ? await getKept(session.keptId) : null;
   const kept = await saveRecord({
@@ -1081,16 +1082,6 @@ function mappedNumbers(det: Detection, memory: SeriesMemory | null): { season?: 
     };
   }
   return { season: det.season, episode: det.episode };
-}
-
-function pickParsed(files: ParsedFile[], episode?: number): ParsedFile {
-  if (files.length === 1) return files[0];
-  if (episode != null) {
-    const padded = String(episode).padStart(2, "0");
-    const named = files.find((file) => new RegExp(`(?:^|[^0-9])0?${episode}([^0-9]|$)`).test(file.name) || file.name.includes(padded));
-    if (named) return named;
-  }
-  return [...files].sort((a, b) => b.cues.filter((cue) => !cue.sign).length - a.cues.filter((cue) => !cue.sign).length)[0];
 }
 
 function toView(result: HostResult): ResultView {

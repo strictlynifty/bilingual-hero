@@ -8,6 +8,7 @@
 - The subtitle overlay stays above the player in a window, including after the player swaps the video element, and moves into a fullscreen container when the site fullscreens one. Fullscreen on the video element itself still uses the player text track.
 - A SubDL download link's query string is not part of the saved file name.
 - SubDL search for a known season asks for that season and does not offer the same episode from another season. A season pack for the requested season is still included.
+- A season zip is opened on the requested episode. S01E01, 1x01, and E01 are used before a bare number, and the 01 in S01 is not treated as episode 1.
 
 ## 0.1.13
 

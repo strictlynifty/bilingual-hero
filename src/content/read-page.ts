@@ -171,12 +171,36 @@ function hintText(doc: Document, selectors: string[], allowFaded: boolean): stri
 }
 
 function hintLabel(el: HTMLElement): string {
-  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  const text = spacedText(el);
   return text.length > 0 && text.length <= 220 ? text : "";
+}
+
+/** Child nodes such as <h4>Breaking Bad</h4><span>E1</span><span>Pilot</span> have no spaces between them. */
+function spacedText(el: HTMLElement): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (text) parts.push(text);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    for (const child of node.childNodes) walk(child);
+  };
+  walk(el);
+  return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
 function splitNetflixTitle(raw: string): { title: string; episodeLabel: string } {
   const text = raw.replace(/\s+/g, " ").trim();
+  const seasonEpisode = text.match(/^(.*?)\s+S(\d{1,2})\s*[:.\-]?\s*E(\d{1,3})\b(?:\s*[:.\-–—]?\s*(.+))?$/i);
+  if (seasonEpisode && seasonEpisode[1].trim().length >= 2) {
+    const name = seasonEpisode[4]?.trim();
+    const label = name
+      ? `S${seasonEpisode[2]} E${seasonEpisode[3]} - ${name}`
+      : `S${seasonEpisode[2]} E${seasonEpisode[3]}`;
+    return { title: seasonEpisode[1].trim(), episodeLabel: label };
+  }
   const match = text.match(/^(.*?)\s+E(\d{1,3})\b(?:\s*[:.\-–—]?\s*(.+))?$/i);
   if (match && match[1].trim().length >= 2) {
     const name = match[3]?.trim();

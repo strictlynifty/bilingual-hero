@@ -73,6 +73,52 @@ test("a faded Netflix player title is used and the generic Netflix tab is not", 
   assert.equal(found.detection.episodeName, "Pilot");
 });
 
+test("Netflix video-title child nodes are spaced so the show name stays Breaking Bad", () => {
+  const doc = page("https://www.netflix.com/watch/70196252", `
+    <h1 id="logo-text">Netflix</h1>
+    <div class="watch-video" aria-hidden="true" style="opacity:0">
+      <video id="player"></video>
+      <div data-uia="video-title" id="show"><h4>Breaking Bad</h4><span>E1</span><span>Pilot</span></div>
+    </div>
+  `, "Netflix");
+  box(doc.getElementById("logo-text")!, 120, 28, 8, 8);
+  box(doc.getElementById("player")!, 1280, 720, 40, 0);
+  const found = readPage(doc);
+  assert.equal(found.detection.title, "Breaking Bad");
+  assert.notEqual(found.detection.title, "Netflix");
+  assert.notEqual(found.detection.title, "Breaking BadE1Pilot");
+  assert.equal(found.detection.episode, 1);
+  assert.equal(found.detection.episodeName, "Pilot");
+});
+
+test("Netflix video-title accepts an S1:E1 child and a single text node", () => {
+  const split = page("https://www.netflix.com/watch/70196252", `
+    <div class="watch-video" style="opacity:0">
+      <video id="player"></video>
+      <div data-uia="video-title"><h4>Breaking Bad</h4><span>S1:E1</span><span>Pilot</span></div>
+    </div>
+  `, "Netflix");
+  box(split.getElementById("player")!, 1280, 720, 0, 0);
+  const fromParts = readPage(split).detection;
+  assert.equal(fromParts.title, "Breaking Bad");
+  assert.equal(fromParts.season, 1);
+  assert.equal(fromParts.episode, 1);
+  assert.notEqual(fromParts.title, "Breaking BadS1:E1Pilot");
+
+  const single = page("https://www.netflix.com/watch/70196252", `
+    <div class="watch-video">
+      <video id="player"></video>
+      <div data-uia="video-title"><h4>Breaking Bad E1 Pilot</h4></div>
+    </div>
+  `, "Netflix");
+  box(single.getElementById("player")!, 1280, 720, 0, 0);
+  box(single.querySelector("[data-uia='video-title']")!, 420, 36, 80, 24);
+  const fromNode = readPage(single).detection;
+  assert.equal(fromNode.title, "Breaking Bad");
+  assert.equal(fromNode.episode, 1);
+  assert.notEqual(fromNode.title, "Netflix");
+});
+
 test("a separate faded Netflix episode line still names the show", () => {
   const doc = page("https://www.netflix.com/watch/70196252", `
     <div class="watch-video" style="opacity:0" aria-hidden="true">

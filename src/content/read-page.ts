@@ -12,9 +12,23 @@ export interface PageRead {
   video: HTMLVideoElement | null;
 }
 
-export function readPage(doc: Document = document): PageRead {
+/** Title, season, and episode read from the site player while its controls are hidden. */
+export interface PlayerHint {
+  title: string;
+  season?: number;
+  episode?: number;
+}
+
+export function readPage(doc: Document = document, player?: PlayerHint | null): PageRead {
   const video = largestVideo(doc);
   const input = collectInput(doc, video);
+  if (player?.title) {
+    input.playerTitle = player.title;
+    input.playerTrusted = true;
+    if (!input.hintedTitle) input.hintedTitle = player.title;
+    if (player.season != null) input.hintedSeason = player.season;
+    if (player.episode != null) input.hintedEpisode = player.episode;
+  }
   return {
     detection: detectTitle(input),
     tracks: video ? readTracks(video) : [],
@@ -135,20 +149,21 @@ function titleSelectors(hostname: string): string[] {
 }
 
 function siteTitleHint(doc: Document, hostname: string): string {
-  return hintText(doc, titleSelectors(hostname), true);
+  return hintText(doc, titleSelectors(hostname), true, hostname.endsWith("netflix.com"));
 }
 
 function episodeHint(doc: Document, hostname: string): string {
-  const text = hintText(doc, ['[data-uia="episode-title"]', '[data-uia="video-episode"]'], true);
+  const text = hintText(doc, ['[data-uia="episode-title"]', '[data-uia="video-episode"]'], true, hostname.endsWith("netflix.com"));
   return formatEpisodeLabel(text);
 }
 
 /**
- * Netflix keeps the show name in the player bar and often fades that bar
- * (opacity 0 or aria-hidden) until the pointer moves. A visible hook wins.
- * A hook that is only faded, not display:none, still counts.
+ * Netflix keeps the show name in the player bar and often fades that bar,
+ * or removes it from layout with display:none, until the pointer moves.
+ * A visible hook wins. A faded hook still counts. On Netflix a display:none
+ * player hook still counts, because that is the title, not a dialog.
  */
-function hintText(doc: Document, selectors: string[], allowFaded: boolean): string {
+function hintText(doc: Document, selectors: string[], allowFaded: boolean, allowHidden = false): string {
   const found: HTMLElement[] = [];
   for (const selector of selectors) {
     let nodes: NodeListOf<Element>;
@@ -167,7 +182,10 @@ function hintText(doc: Document, selectors: string[], allowFaded: boolean): stri
   if (visible) return hintLabel(visible);
   if (!allowFaded) return "";
   const faded = found.find((el) => !isDisplayNone(el) && hintLabel(el));
-  return faded ? hintLabel(faded) : "";
+  if (faded) return hintLabel(faded);
+  if (!allowHidden) return "";
+  const hidden = found.find((el) => hintLabel(el));
+  return hidden ? hintLabel(hidden) : "";
 }
 
 function hintLabel(el: HTMLElement): string {

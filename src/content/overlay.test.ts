@@ -148,6 +148,36 @@ test("a player rebuild that drops the overlay attaches the same host again", () 
   });
 });
 
+test("fullscreen fills the player when the video box collapses to a strip", () => {
+  withPage(({ window, setFullscreen }) => {
+    const overlay = new Overlay();
+    const player = window.document.createElement("div");
+    const video = window.document.createElement("video");
+    player.append(video);
+    window.document.body.append(player);
+    const box = (el: Element, width: number, height: number, top: number, left: number) => {
+      (el as HTMLElement).getBoundingClientRect = () => ({
+        width, height, top, left, right: left + width, bottom: top + height, x: left, y: top, toJSON() { return {}; },
+      }) as DOMRect;
+    };
+    box(video, 1920, 2, 0, 0);
+    box(player, 1920, 1080, 0, 0);
+    overlay.setVideo(video);
+    overlay.apply({ action: "render", cues: [cue], style: { fontFamily: "sans-serif", fontSize: 5.4, color: "#fff", outlineWidth: 2, outlineColor: "#000", shadow: false, backgroundOn: false, backgroundColor: "#000", backgroundOpacity: 0, verticalPosition: 14 } });
+    setFullscreen(player);
+    window.document.dispatchEvent(new window.Event("fullscreenchange"));
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    assert.ok(host);
+    assert.equal(host.parentElement, player);
+    assert.equal(host.style.getPropertyValue("position"), "absolute");
+    assert.equal(host.style.width, "100%");
+    assert.equal(host.style.height, "100%");
+    assert.equal(host.style.top, "0px");
+    const lines = host.shadowRoot?.querySelector(".lines") as HTMLElement | null;
+    assert.equal(lines?.parentElement?.style.getPropertyValue("--bottom"), "14%");
+  });
+});
+
 test("the on-video button moves aside a top-right player control", () => {
   withPage(({ window }) => {
     const overlay = new Overlay();

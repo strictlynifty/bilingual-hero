@@ -1,4 +1,5 @@
 import { isPlaceholderKey, USER_AGENT } from "../config/keys.ts";
+import { friendlyHostMessage } from "../hosts/host-message.ts";
 import type { HostResult } from "../shared/types.ts";
 import { opensubtitlesLanguageList, subdlLanguageList } from "../hosts/languages.ts";
 import { parseOpenSubtitlesDownload, parseOpenSubtitlesLogin, parseOpenSubtitlesSearch, parseOpenSubtitlesUser } from "../hosts/opensubtitles.ts";
@@ -235,6 +236,6 @@ function openSubtitlesError(body: unknown, status: number, call?: "login"): stri
   if (status === 401) return "Sign in to OpenSubtitles in Options. The password is not saved.";
   if (status === 406) return "OpenSubtitles has no downloads left right now.";
   if (status === 429) return "OpenSubtitles asked us to slow down. Try again in a few seconds.";
-  if (message && !/api[_-]?key|token|password/i.test(message)) return message;
+  if (message && !/api[_-]?key|token|password/i.test(message)) return friendlyHostMessage(message);
   return `OpenSubtitles returned status ${status}.`;
 }

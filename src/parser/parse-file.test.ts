@@ -148,6 +148,19 @@ test("a ZIP with bytes after the central directory still opens", async () => {
   if (again.ok) assert.equal(again.files[0].cues[0].text, "Pilot");
 });
 
+test("a ZIP64 archive with 0xFFFFFFFF size fields still opens", async () => {
+  const srt = Buffer.from("1\n00:00:01,000 --> 00:00:02,000\nPilot\n");
+  const sizes = zip64Archive(srt, "Show.S01E01.srt", false);
+  const parsed = await parseSubtitleBytes(sizes, "pack.zip");
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) assert.equal(parsed.files[0].cues[0].text, "Pilot");
+
+  const shifted = zip64Archive(srt, "Show.S01E01.srt", true);
+  const again = await parseSubtitleBytes(shifted, "pack.zip");
+  assert.equal(again.ok, true);
+  if (again.ok) assert.equal(again.files[0].cues[0].text, "Pilot");
+});
+
 test("refuses RAR and 7z in plain language", async () => {
   const rar = await parseSubtitleBytes(Uint8Array.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07]), "a.rar");
   assert.equal(rar.ok, false);
@@ -219,6 +232,51 @@ function zipEntries(files: Array<{ name: string; data: Uint8Array; method: numbe
   eocd.writeUInt32LE(centralSize, 12);
   eocd.writeUInt32LE(centralStart, 16);
   return Buffer.concat([...locals, ...centrals, eocd]);
+}
+
+function zip64Extra(values: number[]): Buffer {
+  const body = Buffer.alloc(values.length * 8);
+  values.forEach((value, index) => body.writeUInt32LE(value, index * 8));
+  const header = Buffer.alloc(4);
+  header.writeUInt16LE(0x0001, 0);
+  header.writeUInt16LE(body.length, 2);
+  return Buffer.concat([header, body]);
+}
+
+/** 32-bit sizes are 0xFFFFFFFF. Real sizes live in extra field 0x0001. */
+function zip64Archive(data: Buffer, fileName: string, hideOffset: boolean): Buffer {
+  const name = Buffer.from(fileName);
+  const crc = crc32(data);
+  const localExtra = zip64Extra([data.length, data.length]);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(45, 4);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(0xffffffff, 18);
+  local.writeUInt32LE(0xffffffff, 22);
+  local.writeUInt16LE(name.length, 26);
+  local.writeUInt16LE(localExtra.length, 28);
+  const centralValues = hideOffset ? [data.length, data.length, 0] : [data.length, data.length];
+  const centralExtra = zip64Extra(centralValues);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(45, 4);
+  central.writeUInt16LE(45, 6);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(0xffffffff, 20);
+  central.writeUInt32LE(0xffffffff, 24);
+  central.writeUInt16LE(name.length, 28);
+  central.writeUInt16LE(centralExtra.length, 30);
+  central.writeUInt32LE(hideOffset ? 0xffffffff : 0, 42);
+  const localBytes = Buffer.concat([local, name, localExtra, data]);
+  const centralBytes = Buffer.concat([central, name, centralExtra]);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(centralBytes.length, 12);
+  eocd.writeUInt32LE(localBytes.length, 16);
+  return Buffer.concat([localBytes, centralBytes, eocd]);
 }
 
 function crc32(data: Uint8Array): number {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { detectTitle, tabIsGeneric } from "./detect.ts";
-import { parseWatchUrl } from "./normalize.ts";
+import { extractTitleParts, parseWatchUrl } from "./normalize.ts";
 
 test("movie page: tab, player text, and address slug agree", () => {
   const found = detectTitle({
@@ -117,6 +117,17 @@ test("Crunchyroll with Season in the tab does not ask", () => {
   assert.equal(found.season, 1);
   assert.equal(found.episode, 1);
   assert.equal(found.ask, false);
+});
+
+test("Season followed by Episode with no season number is episode only", () => {
+  const show = extractTitleParts("One Piece Season  Episode 1");
+  assert.equal(show.title, "One Piece");
+  assert.equal(show.episode, 1);
+  assert.equal(show.season, undefined);
+  const only = extractTitleParts("Season  Episode 1");
+  assert.equal(only.title, "");
+  assert.equal(only.episode, 1);
+  assert.equal(only.season, undefined);
 });
 
 test("a tab title alone never loads as a sure match", () => {

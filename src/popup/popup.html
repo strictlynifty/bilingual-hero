@@ -19,20 +19,22 @@
     <main>
       <section class="now">
         <h2 id="detected">No title yet</h2>
+        <p id="episode-line" class="episode-line" hidden></p>
         <p class="status"><span class="dot"></span><span id="reasons">Open a movie or episode.</span></p>
         <div id="confirm-fields" hidden>
           <label>Title <input id="title" /></label>
         </div>
         <div id="episode-fields" class="episode-grid" hidden>
-          <label>Season <input id="season" inputmode="numeric" /></label>
-          <label>Episode <input id="episode" inputmode="numeric" /></label>
-          <label>Search as season <input id="search-season" inputmode="numeric" /></label>
+          <label><span>Season</span><input id="season" inputmode="numeric" placeholder="Unknown" /></label>
+          <label><span>Episode</span><input id="episode" inputmode="numeric" /></label>
+          <label><span>Search as season</span><input id="search-season" inputmode="numeric" placeholder="Same" /></label>
         </div>
         <div class="actions">
           <button id="use-title" class="primary" type="button" hidden>Use this title</button>
           <button id="run" class="primary" type="button">Run on this page</button>
-          <button id="always" class="secondary" type="button">Always on this site</button>
+          <button id="always" class="secondary" type="button" title="Keep Bilingual Hero on this site for the next episode.">Always on this site</button>
         </div>
+        <p class="help" id="run-help">A language loads subtitles. Run on this page starts Bilingual Hero here. Always on this site keeps it for the next episode.</p>
         <p class="warn" id="frames" hidden></p>
       </section>
 

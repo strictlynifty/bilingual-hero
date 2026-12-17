@@ -1,3 +1,5 @@
+import { formatSeasonEpisode } from "../detect/episode-label.ts";
+import { friendlyHostMessage } from "../hosts/host-message.ts";
 import { LANGUAGES, languageLabel } from "../hosts/languages.ts";
 import { FONT_SAMPLE, SUGGESTED_FONTS, fontFamilyName, fontInstalled, subtitleFontStack } from "../shared/fonts.ts";
 import { applySavedTheme, setTheme } from "../shared/theme.ts";
@@ -29,6 +31,7 @@ $("run").addEventListener("click", async () => {
     $("reasons").textContent = injected.error || "Couldn't run on this page. Click the toolbar button, then try again.";
     return;
   }
+  paintRun(true);
   await send({ type: "rescan", tabId });
   await new Promise((resolve) => window.setTimeout(resolve, 700));
   await refresh();
@@ -122,7 +125,10 @@ async function init(): Promise<void> {
     const label = file?.closest("label");
     if (label) label.hidden = true;
   }
+  const alive = await pingTab();
+  if (!alive) await send({ type: "inject", tabId });
   await refresh();
+  paintRun(alive || await pingTab());
   if (status) fillStyle(status.settings);
 }
 
@@ -136,15 +142,19 @@ function render(): void {
   ($("read") as HTMLSelectElement).value = status.settings.read;
   const read = languageLabel(status.settings.read);
   $("pair-note").textContent = status.settings.read
-    ? ""
-    : "Choose a subtitle language. Nothing is downloaded until it is set.";
+    ? "Subtitles load for this video in the language you chose."
+    : "Choosing a language loads subtitles for this video. Nothing is downloaded until then.";
   const det = status.payload?.detection;
   $("detected").textContent = det?.title || "No title yet";
+  const episodeLine = formatSeasonEpisode(det?.season, det?.episode);
+  const episodeNode = $("episode-line");
+  episodeNode.textContent = episodeLine;
+  episodeNode.hidden = !episodeLine;
   const standing = status.payload?.action === "confirm" || status.payload?.action === "need-languages" || status.payload?.action === "error";
   const playing = status.payload?.action === "render" && status.settings.read
     ? `${read} subtitles on${status.payload.sourceLabel ? ` · ${status.payload.sourceLabel}` : ""}`
     : "";
-  const statusLine = status.payload?.error
+  const statusLine = (status.payload?.error ? friendlyHostMessage(status.payload.error) : "")
     || (standing ? status.payload?.notice : "")
     || playing
     || det?.reasons?.[0]
@@ -170,7 +180,7 @@ function render(): void {
     ($("title") as HTMLInputElement).value = det.title;
     ($("season") as HTMLInputElement).value = det.season != null ? String(det.season) : "";
     ($("episode") as HTMLInputElement).value = det.episode != null ? String(det.episode) : "";
-    ($("search-season") as HTMLInputElement).value = det.season != null ? String(det.season) : "1";
+    ($("search-season") as HTMLInputElement).value = det.season != null ? String(det.season) : "";
   }
   const frames = status.frameOrigins ?? [];
   $("frames").hidden = frames.length === 0;
@@ -178,7 +188,7 @@ function render(): void {
   const sync = status.payload?.sync ?? EMPTY_SYNC;
   paintOffset(sync);
   const quota = status.quota;
-  const quotaText = quota.warning
+  const quotaText = (quota.warning ? friendlyHostMessage(quota.warning) : "")
     || (quota.signedIn ? `OpenSubtitles: ${quota.remaining ?? "?"} of ${quota.allowed ?? "?"} left${quota.resetLocal ? `. Resets ${quota.resetLocal}.` : "."}` : "OpenSubtitles is not signed in. Sign in under Options for the full daily allowance.");
   $("quota").textContent = quota.subdlReady ? quotaText : `${quotaText} SubDL key is not set.`;
   $("quota").classList.toggle("quiet", !quota.warning);
@@ -332,6 +342,25 @@ async function loadFile(translated: boolean): Promise<void> {
     translated,
   });
   await refresh();
+}
+
+async function pingTab(): Promise<boolean> {
+  if (!tabId) return false;
+  try {
+    const response = await browser.tabs.sendMessage(tabId, { type: "ping" });
+    return response?.ok === true;
+  } catch {
+    return false;
+  }
+}
+
+function paintRun(running: boolean): void {
+  const run = $<HTMLButtonElement>("run");
+  run.textContent = running ? "Running on this page" : "Run on this page";
+  run.disabled = running;
+  run.title = running
+    ? "Bilingual Hero is on this video. Choose a subtitle language to load subtitles."
+    : "Start Bilingual Hero on this video.";
 }
 
 async function alwaysOnThisSite(): Promise<void> {

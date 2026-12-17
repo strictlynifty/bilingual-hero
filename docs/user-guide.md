@@ -36,13 +36,15 @@ Leave the field blank to keep the key already saved on this device. The field is
 
 ## On a video
 
-Start the movie or episode. On a site where Bilingual Hero is not already running, click **Run on this page**. Subtitles load once a long video (about five minutes or more) has been playing for a few seconds and the title has stayed the same. A trailer, a paused page, or a title that is still changing does not start a download.
+Start the movie or episode and open the popup. That starts Bilingual Hero on the page. Choose a subtitle language. That is what loads subtitles, once a long video (about five minutes or more) has been playing for a few seconds and the title has stayed the same. A trailer, a paused page, or a title that is still changing does not start a download.
+
+**Run on this page** starts Bilingual Hero on this video again. **Always on this site** asks the browser for permission on that one site, so the next episode can keep working after a temporary grant would have expired. Neither is required once Bilingual Hero is already running.
 
 If the extension is not sure of the title, the panel asks "Is this the right title?". Fix it and click **Use this title**. That answer is remembered for the series.
 
-**Search as season** is a manual season override for the search. It is not a separate account setting.
+**Search as season** is a manual season override for the search. It is not a separate account setting. When the season is missing, the line says "Episode 1" and the search uses the episode number only.
 
-**Always on this site** asks the browser for permission on that one site, so the next episode can keep working after a temporary grant would have expired.
+Drag a subtitle line to move it up or down. Double-click the line, or choose **Reset position**, to put it back under the site's own captions. The line stays at the bottom center when the player goes fullscreen.
 
 The site's own play, pause, seek, and volume controls still work while a line is showing. The overlay does not cover clicks except on the subtitle line and the small Bilingual Hero button.
 
@@ -76,7 +78,7 @@ Stream mode uses larger type and a plate, for a share of about 720p.
 
 Options shows how much space the saved files use. Clear removes them. Loading a file you already saved does not call the subtitle hosts again.
 
-A ZIP of `.srt`, `.vtt`, or `.ass` loads. RAR and 7z are refused in plain language. A ZIP with no subtitle file says "This ZIP has no subtitle files."
+A ZIP of `.srt`, `.vtt`, or `.ass` loads, including a ZIP64 pack whose 32-bit sizes are stored in the extra field. RAR and 7z are refused in plain language. A ZIP with no subtitle file says "This ZIP has no subtitle files."
 
 Signs in `.ass` files (on-screen labels, not dialogue) are hidden unless you turn that off in Options.
 

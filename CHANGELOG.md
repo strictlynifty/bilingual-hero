@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.15
+
+- Fullscreen keeps the subtitle line at the bottom center of the player. A video box that collapses to a strip no longer pins the line to the top edge. Drag the line to move it. Double-click it, or choose Reset position, to put it back. A drag measured on that collapsed strip is dropped once the player has a real height.
+- Netflix titles are read from the player while the control bar is hidden, including a title that is only `display: none`. Season and episode come from the player when the bar does not show them.
+- A missing season is shown as "Episode 1", not "Season  Episode 1". Search uses the episode number and does not invent a season that would hide other results.
+- Opening the popup starts Bilingual Hero on that page. Choosing a language loads subtitles. Run on this page starts it again. Always on this site keeps it for the next episode.
+- The other-results panel uses the same dark panel as the rest of the overlay. A raw OpenSubtitles rate-limit line is replaced with a short sentence.
+- ZIP64 packs whose 32-bit sizes are 0xFFFFFFFF, with the real sizes in extra field 0x0001, open.
+
 ## 0.1.14
 
 - Netflix, Disney+, and Hulu title detection skips cookie, consent, and dialog text, including OneTrust headings, and does not fill that text in when the tab title is only the site name.

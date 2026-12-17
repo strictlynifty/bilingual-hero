@@ -1,5 +1,8 @@
+import { formatSeasonEpisode } from "../detect/episode-label.ts";
+import { friendlyHostMessage } from "../hosts/host-message.ts";
 import { trackMatchesRead } from "../hosts/languages.ts";
 import { normalizeMarkup } from "../parser/markup.ts";
+import { effectiveLift, liftAfterDrag, nudgeAfterReflow, placeOverlay, type Box } from "./placement.ts";
 import { tokenizeSubtitle, type TextRun } from "../render/sanitize.ts";
 import type { OverlayPayload } from "../shared/messages.ts";
 import { fontFamilyName, subtitleFontStack } from "../shared/fonts.ts";
@@ -80,6 +83,8 @@ export class Overlay {
       this.raiseHost = true;
       this.place();
       this.syncNative();
+      const raf = window.requestAnimationFrame?.bind(window);
+      if (raf) raf(() => this.place());
     });
   }
 
@@ -95,6 +100,12 @@ export class Overlay {
       video?.addEventListener("timeupdate", this.onTime);
       video?.addEventListener("seeked", this.onTime);
       video?.addEventListener("loadedmetadata", this.onLayout);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = null;
+      if (video && typeof ResizeObserver !== "undefined") {
+        this.resizeObserver = new ResizeObserver(() => this.place());
+        this.resizeObserver.observe(video);
+      }
     }
     this.raiseHost = true;
     this.place();
@@ -131,7 +142,7 @@ export class Overlay {
   private presentNotice(payload: OverlayPayload): void {
     if (payload.error) {
       this.notice.hidden = false;
-      this.notice.textContent = payload.error;
+      this.notice.textContent = friendlyHostMessage(payload.error);
       window.clearTimeout(this.noticeTimer);
       this.noticeTimer = window.setTimeout(() => {
         this.notice.hidden = true;
@@ -167,6 +178,7 @@ export class Overlay {
   private paint(): void {
     const style = this.payload.style;
     if (style) applyStyle(this.box, style);
+    this.applyLift();
     this.lines.replaceChildren();
     for (const node of this.box.querySelectorAll(":scope > .line")) node.remove();
     const time = this.video?.currentTime ?? 0;
@@ -179,7 +191,21 @@ export class Overlay {
         line.className = `line ${cue.position}`;
         line.type = "button";
         renderRuns(line, tokenizeSubtitle(cue.text));
-        line.addEventListener("click", () => this.toggleMenu(line, cue));
+        line.addEventListener("click", (event) => {
+          if (event.detail > 1) {
+            this.resetPosition();
+            return;
+          }
+          if (this.suppressClick) {
+            this.suppressClick = false;
+            return;
+          }
+          this.toggleMenu(line, cue);
+        });
+        line.addEventListener("pointerdown", (event) => this.beginDrag(event, line));
+        line.addEventListener("pointermove", (event) => this.moveDrag(event));
+        line.addEventListener("pointerup", () => this.endDrag());
+        line.addEventListener("pointercancel", () => this.endDrag());
         (cue.position === "top" ? this.box : this.lines).append(line);
       }
     }
@@ -214,8 +240,8 @@ export class Overlay {
     }
   }
 
-  private stackHost(): void {
-    this.host.style.setProperty("position", "fixed", "important");
+  private stackHost(position: "fixed" | "absolute" = "fixed"): void {
+    this.host.style.setProperty("position", position, "important");
     this.host.style.setProperty("z-index", "2147483647", "important");
     this.host.style.setProperty("pointer-events", "none", "important");
   }
@@ -229,19 +255,35 @@ export class Overlay {
       return;
     }
     this.host.hidden = false;
-    const rect = video.getBoundingClientRect();
     const parent = this.host.parentElement;
     const fullscreen = document.fullscreenElement;
-    if (parent && fullscreen && parent === fullscreen) {
-      const parentRect = parent.getBoundingClientRect();
-      this.host.style.top = `${rect.top - parentRect.top}px`;
-      this.host.style.left = `${rect.left - parentRect.left}px`;
-    } else {
-      this.host.style.top = `${rect.top}px`;
-      this.host.style.left = `${rect.left}px`;
+    const videoRect = rectOf(video);
+    const parentIsFullscreen = Boolean(parent && fullscreen && parent === fullscreen);
+    const parentRect = parentIsFullscreen && parent instanceof HTMLElement ? rectOf(parent) : undefined;
+    const placed = placeOverlay({ video: videoRect, parentIsFullscreen, parent: parentRect });
+    if (placed.mode === "fixed-viewport") {
+      this.stackHost("fixed");
+      this.host.style.top = `${placed.top}px`;
+      this.host.style.left = `${placed.left}px`;
+      this.host.style.width = `${placed.width}px`;
+      this.host.style.height = `${placed.height}px`;
+      this.noteFrame(placed.height);
+      return;
     }
-    this.host.style.width = `${rect.width}px`;
-    this.host.style.height = `${rect.height}px`;
+    this.stackHost("absolute");
+    if (placed.mode === "absolute-fill") {
+      this.host.style.top = "0px";
+      this.host.style.left = "0px";
+      this.host.style.width = "100%";
+      this.host.style.height = "100%";
+      this.noteFrame(parentRect && parentRect.height >= 80 ? parentRect.height : Math.max(videoRect.height, parentRect?.height ?? 0));
+      return;
+    }
+    this.host.style.top = `${placed.top}%`;
+    this.host.style.left = `${placed.left}%`;
+    this.host.style.width = `${placed.width}%`;
+    this.host.style.height = `${placed.height}%`;
+    this.noteFrame(videoRect.height);
   }
 
   openLineList(): void {
@@ -347,6 +389,7 @@ export class Overlay {
       actionButton("+0.5", () => this.nudge(0.5)),
       divider,
       actionButton("Tap line", () => this.tap(cue)),
+      actionButton("Reset position", () => this.resetPosition()),
       actionButton("Line list", () => this.showLines()),
     );
     line.setAttribute("aria-expanded", "true");
@@ -399,12 +442,12 @@ export class Overlay {
   private renderResults(): void {
     const payload = this.payload;
     const body = el("div", "panel-body scroll");
-    if (payload.error) body.append(noticeBlock(payload.error));
-    if (payload.quotaWarning) body.append(noticeBlock(payload.quotaWarning));
+    if (payload.error) body.append(noticeBlock(friendlyHostMessage(payload.error)));
+    if (payload.quotaWarning) body.append(noticeBlock(friendlyHostMessage(payload.quotaWarning)));
     const rows = payload.results ?? [];
     if (rows.length === 0) {
       const empty = el("p", "kicker");
-      empty.textContent = "No other results yet.";
+      empty.textContent = "No other subtitles for this episode yet.";
       body.append(empty);
     }
     const undo = document.createElement("button");
@@ -430,7 +473,7 @@ export class Overlay {
       const body = el("div", "panel-body");
       if (payload.action === "need-languages") {
         const intro = el("p", "kicker");
-        intro.textContent = "Choose the subtitle language.";
+        intro.textContent = "Choosing a language loads subtitles for this video.";
         body.append(intro, languagePicker());
       } else body.append(confirmForm(payload, (formBody) => {
           browserApi().runtime.sendMessage({ type: "confirm", body: formBody }).then((next: OverlayPayload) => this.apply(next));
@@ -489,6 +532,60 @@ export class Overlay {
 
   private reportSync(): void {
     browserApi().runtime.sendMessage({ type: "set-sync", sync: this.sync }).catch(() => undefined);
+  }
+
+  private drag: { y: number; lift: number; moved: boolean } | null = null;
+  private nudgeLift = 0;
+  private placedHeight = 0;
+  private suppressClick = false;
+  private resizeObserver: ResizeObserver | null = null;
+
+  private beginDrag(event: PointerEvent, line: HTMLElement): void {
+    if (event.button !== 0) return;
+    this.drag = { y: event.clientY, lift: effectiveLift(this.styleLift(), this.nudgeLift), moved: false };
+    line.setPointerCapture?.(event.pointerId);
+  }
+
+  private moveDrag(event: PointerEvent): void {
+    if (!this.drag) return;
+    const height = this.placedHeight || this.host.getBoundingClientRect().height;
+    if (Math.abs(event.clientY - this.drag.y) > 4) this.drag.moved = true;
+    const next = liftAfterDrag(this.drag.lift, event.clientY - this.drag.y, height);
+    this.nudgeLift = next - this.styleLift();
+    this.applyLift();
+  }
+
+  private endDrag(): void {
+    if (this.drag?.moved) this.suppressClick = true;
+    this.drag = null;
+  }
+
+  private styleLift(): number {
+    const value = this.payload.style?.verticalPosition;
+    return typeof value === "number" && Number.isFinite(value) ? value : 14;
+  }
+
+  private applyLift(): void {
+    this.box.style.setProperty("--bottom", `${effectiveLift(this.styleLift(), this.nudgeLift)}%`);
+  }
+
+  private noteFrame(height: number): void {
+    this.nudgeLift = nudgeAfterReflow(this.placedHeight, height, this.nudgeLift);
+    this.placedHeight = height;
+    this.applyLift();
+  }
+
+  private resetPosition(): void {
+    this.nudgeLift = 0;
+    this.shadow.querySelectorAll(".menu").forEach((node) => node.remove());
+    this.lines.querySelectorAll(".line").forEach((node) => node.removeAttribute("aria-expanded"));
+    this.applyLift();
+    browserApi().runtime.sendMessage({ type: "reset-lift" }).then((result: { verticalPosition?: number }) => {
+      if (typeof result?.verticalPosition === "number" && this.payload.style) {
+        this.payload = { ...this.payload, style: { ...this.payload.style, verticalPosition: result.verticalPosition } };
+        this.applyLift();
+      }
+    }).catch(() => undefined);
   }
 
   private raiseHost = false;
@@ -600,7 +697,7 @@ function languagePicker(): HTMLElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "primary";
-  button.textContent = "Use this language";
+  button.textContent = "Load subtitles";
   const note = el("p", "muted");
   button.addEventListener("click", () => {
     if (!read.value) {
@@ -624,10 +721,18 @@ function languagePicker(): HTMLElement {
 function confirmForm(payload: OverlayPayload, onOk: (body: Record<string, unknown>) => void): HTMLElement {
   const det = payload.detection;
   const form = el("form", "stack");
+  const summaryText = formatSeasonEpisode(det?.season, det?.episode);
+  if (summaryText) {
+    const summary = el("p", "kicker");
+    summary.textContent = summaryText;
+    form.append(summary);
+  }
   const name = field("Title", det?.title ?? "");
   const season = field("Season", det?.season != null ? String(det.season) : "");
+  season.input.placeholder = det?.season != null ? "" : "Unknown";
   const episode = field("Episode", det?.episode != null ? String(det.episode) : "");
-  const searchSeason = field("Search as season", det?.season != null ? String(det.season) : "1");
+  const searchSeason = field("Search as season", det?.season != null ? String(det.season) : "");
+  searchSeason.input.placeholder = "Same";
   const offset = field("Episode offset", "0");
   const pair = el("div", "pair");
   pair.append(season.label, episode.label);
@@ -764,6 +869,11 @@ function clearTrack(track: TextTrack): void {
   for (const cue of [...cues]) track.removeCue(cue);
 }
 
+function rectOf(node: Element): Box {
+  const rect = node.getBoundingClientRect();
+  return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
+}
+
 function el(tag: string, className: string): HTMLElement {
   const node = document.createElement(tag);
   node.className = className;
@@ -846,7 +956,7 @@ const CSS = `
 :host { all: initial; position: fixed !important; z-index: 2147483647 !important; pointer-events: none; }
 .box { position: absolute; inset: 0; pointer-events: none; container-type: size; font-family: var(--font, "Segoe UI", system-ui, sans-serif); color-scheme: dark; }
 .lines { position: absolute; left: 6%; right: 6%; bottom: var(--bottom, 14%); display: flex; flex-direction: column; align-items: center; gap: 0.3em; pointer-events: none; }
-.line { pointer-events: auto; cursor: pointer; border: 0; background: var(--bg, transparent); color: var(--color, #fafafa); font: inherit; font-family: var(--font, "Segoe UI", system-ui, sans-serif); font-weight: 600; font-size: calc(var(--fs, 5.4) * 1cqh); line-height: 1.25; text-align: center; max-width: 92%; padding: 0.08em 0.35em; border-radius: 6px; -webkit-text-stroke: var(--stroke, 2px) var(--stroke-color, #14161a); paint-order: stroke fill; text-shadow: var(--shadow, none); }
+.line { pointer-events: auto; cursor: grab; touch-action: none; border: 0; background: var(--bg, transparent); color: var(--color, #fafafa); font: inherit; font-family: var(--font, "Segoe UI", system-ui, sans-serif); font-weight: 600; font-size: calc(var(--fs, 5.4) * 1cqh); line-height: 1.25; text-align: center; max-width: 92%; padding: 0.08em 0.35em; border-radius: 6px; -webkit-text-stroke: var(--stroke, 2px) var(--stroke-color, #14161a); paint-order: stroke fill; text-shadow: var(--shadow, none); }
 .line.top { position: absolute; top: 8%; bottom: auto; }
 .line[aria-expanded="true"] { background: rgba(20, 22, 26, .35); box-shadow: inset 0 0 0 1px rgba(124, 198, 230, .6); }
 .notice[hidden], .panel[hidden], .more[hidden] { display: none !important; }
@@ -859,7 +969,7 @@ const CSS = `
 .mark:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid #7cc6e6; outline-offset: 2px; }
 .mark[aria-expanded="true"] { border-color: rgba(242,180,107,.95); }
 .mark[aria-expanded="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 3px; height: 2px; border-radius: 1px; background: #f2b46b; z-index: 1; }
-.panel { position: absolute; right: 12px; top: 56px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 68px); display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; background: rgba(20,22,26,.94); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); color: #fafafa; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.5); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color-scheme: dark; }
+.panel { position: absolute; right: 12px; top: 56px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 68px); display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; background: #1e2127; color: #fafafa; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.5); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color-scheme: dark; }
 .panel.clear { right: 76px; }
 @supports not (backdrop-filter: blur(1px)) { .panel { background: #1e2127; } }
 .panel-fill { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
@@ -872,7 +982,7 @@ const CSS = `
 .panel-body.scroll { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
 .panel-foot { padding: 8px 16px 10px; border-top: 1px solid rgba(255,255,255,.08); font-size: 11.5px; color: #b9bec9; }
 .panel-foot a { color: #7cc6e6; text-decoration: none; }
-.kicker { margin: 0 8px 12px; font-size: 13px; color: #b9bec9; }
+.kicker { margin: 0 8px 12px; font-size: 13px; color: #b9bec9; overflow-wrap: anywhere; }
 .choice, .cue { display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 8px 10px 8px 12px; position: relative; color: #fafafa; font: inherit; cursor: pointer; }
 .choice + .choice, .cue + .cue { margin-top: 2px; }
 .choice .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; font-weight: 500; line-height: 1.35; }
@@ -885,7 +995,7 @@ const CSS = `
 .choice.current::before, .cue.current::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: #7cc6e6; }
 .choice.current .meta::after { content: "✓ In use"; margin-left: auto; font-weight: 600; color: #7cc6e6; font-size: 11px; }
 .cue.dim { color: #b9bec9; }
-.warn { margin: 0 8px 8px; background: rgba(242,180,107,.12); color: #f2b46b; border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+.warn { margin: 0 8px 8px; background: rgba(242,180,107,.12); color: #f2b46b; border-radius: 8px; padding: 8px 10px; font-size: 12px; overflow-wrap: anywhere; }
 label { display: flex; flex-direction: column; gap: 4px; margin: 0 8px 12px; font-size: 12px; font-weight: 500; color: #b9bec9; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; }
 select, input { appearance: none; height: 36px; width: 100%; font: inherit; font-size: 13px; color: #fafafa; background: #1e2127; border: 1px solid #6b7280; border-radius: 8px; padding: 0 10px; }

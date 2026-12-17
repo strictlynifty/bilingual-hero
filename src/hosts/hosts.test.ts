@@ -106,7 +106,6 @@ test("Breaking Bad S1E1 keeps that season and a season pack, and drops other sea
     "Breaking Bad - 01",
     "Breaking Bad S01E01",
   ]);
-  const named = results.find((row) => row.url === undefined);
   assert.equal(results.some((row) => /S0?[235]E0?1|Season 5/i.test(row.release)), false);
   assert.equal(results.at(-1)?.fileName, "pilot.zip");
   assert.equal(results.some((row) => row.fileName.includes("SECRET123") || row.fileName.includes("api_key") || row.fileName.includes("?") || row.fileName.includes("#")), false);

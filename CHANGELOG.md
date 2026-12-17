@@ -13,7 +13,7 @@
 
 First public source release.
 
-- One subtitle language over the site's own player, for the host of a watch session.
+- Any subtitle language over the site's own player, for the host of a watch session.
 - Sign in with a free OpenSubtitles account. The app key ships with a release build. The public source keeps a placeholder, and the key is added at build time.
 - Optional SubDL key, saved on this device, with a status line in Options.
 - Options asks for an OpenSubtitles username, not an email, and links to a free account.

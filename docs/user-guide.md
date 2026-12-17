@@ -1,6 +1,6 @@
 # User guide
 
-Bilingual Hero is for the host of a watch session. Only the host installs it. It puts one subtitle language over the site's own player and never replaces that player. There is no translation inside the extension, and there is no paid subscription.
+Bilingual Hero is for the host of a watch session. Only the host installs it. It puts any subtitle language over the site's own player and never replaces that player. There is no translation inside the extension, and there is no paid subscription.
 
 Dark mode is the default. The Light button in the popup and in Options switches the other way. The choice is remembered.
 

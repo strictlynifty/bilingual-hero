@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Browser extension that puts one subtitle language over the site's own player during a watch session.",
+  "description": "Browser extension that puts any subtitle language over the site's own player during a watch session.",
   "scripts": {
     "test": "node scripts/test.mjs",
     "build": "node scripts/build.mjs",

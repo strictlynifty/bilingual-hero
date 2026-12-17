@@ -5,6 +5,10 @@ export interface DetectInput {
   url: string;
   tabTitle: string;
   pageTexts: string[];
+  /** Text taken from beside the player, after consent and hidden nodes are removed. */
+  playerTexts?: string[];
+  /** Title from a site player hook (Netflix, Disney+, Hulu). It wins over heading length. */
+  hintedTitle?: string;
   seriesLinkText?: string;
   episodeLabel?: string;
 }
@@ -22,13 +26,21 @@ export function detectTitle(input: DetectInput): Detection {
     ? { title: "", useless: true }
     : extractTitleParts(input.tabTitle, hostname);
   const pageBits = input.pageTexts
-    .filter((text) => text && !looksLikeAd(text))
+    .filter((text) => text && !looksLikeAd(text) && !looksLikeConsent(text))
     .map((text) => extractTitleParts(text, hostname));
-  const series = input.seriesLinkText ? extractTitleParts(input.seriesLinkText, hostname) : undefined;
+  const playerBits = (input.playerTexts ?? [])
+    .filter((text) => text && !looksLikeAd(text) && !looksLikeConsent(text))
+    .map((text) => extractTitleParts(text, hostname));
+  const series = input.seriesLinkText && !looksLikeConsent(input.seriesLinkText)
+    ? extractTitleParts(input.seriesLinkText, hostname)
+    : undefined;
+  const hinted = input.hintedTitle && !looksLikeConsent(input.hintedTitle)
+    ? extractTitleParts(input.hintedTitle, hostname)
+    : undefined;
   const label = input.episodeLabel ? extractTitleParts(input.episodeLabel, hostname) : undefined;
   const slug = url.slugTitle ? extractTitleParts(url.slugTitle, hostname) : undefined;
 
-  const pageTitle = pickPageTitle(pageBits, series, tab);
+  const pageTitle = pickPageTitle(pageBits, series, tab, hinted, playerBits);
   const urlEpisodeKnown = url.season != null && url.episode != null;
   const season = urlEpisodeKnown
     ? url.season
@@ -130,6 +142,11 @@ export function seriesMemoryKey(detection: Pick<Detection, "hostname" | "title">
   return `${detection.hostname}|${title}`;
 }
 
+/** Cookie banners, consent dialogs, and privacy copy are not titles. */
+export function looksLikeConsent(text: string): boolean {
+  return /\b(cookies?|consent|privacy|preferences|performance and functionality|strictly necessary|targeting|manage settings)\b/i.test(text);
+}
+
 function looksLikePlayerChrome(text: string): boolean {
   const compact = String(text || "").replace(/\s+/g, "");
   if (/quality/i.test(compact) && /(server|auto)/i.test(compact)) return true;
@@ -138,18 +155,42 @@ function looksLikePlayerChrome(text: string): boolean {
   return false;
 }
 
-function pickPageTitle(bits: TitleParts[], series: TitleParts | undefined, tab: TitleParts): TitleParts | undefined {
-  if (series && !series.useless && series.title) return series;
-  const titled = bits.filter((bit) => bit.title && !bit.useless && !looksLikePlayerChrome(bit.title));
+function usable(bit: TitleParts | undefined): bit is TitleParts {
+  return Boolean(bit && bit.title && !bit.useless && !looksLikePlayerChrome(bit.title) && !looksLikeConsent(bit.title));
+}
+
+function pickPageTitle(
+  bits: TitleParts[],
+  series: TitleParts | undefined,
+  tab: TitleParts,
+  hinted: TitleParts | undefined,
+  playerBits: TitleParts[],
+): TitleParts | undefined {
+  if (usable(series)) return series;
+  if (usable(hinted)) return hinted;
+  const titled = bits.filter(usable);
+  const near = playerBits.filter(usable);
   if (!tab.useless && tab.title) {
-    const agreed = titled.filter((bit) => titlesAgree(bit.title, tab.title));
+    const agreed = [...near, ...titled].filter((bit) => titlesAgree(bit.title, tab.title));
     if (agreed.length) {
       agreed.sort((a, b) => scoreTitle(b) - scoreTitle(a));
       return agreed[0];
     }
   }
-  titled.sort((a, b) => scoreTitle(b) - scoreTitle(a));
-  return titled[0];
+  // Nothing matched the tab. A single near-player line can still be the title.
+  // Several unverified headings are not ranked by length; the field stays empty.
+  if (near.length) {
+    const picked = pickUnverified(near);
+    if (picked) return picked;
+  }
+  return pickUnverified(titled);
+}
+
+function pickUnverified(candidates: TitleParts[]): TitleParts | undefined {
+  if (candidates.length === 1) return candidates[0];
+  const marked = candidates.filter((bit) => bit.season != null || bit.episode != null || bit.year != null);
+  if (marked.length === 1) return marked[0];
+  return undefined;
 }
 
 function scoreTitle(bit: TitleParts): number {
@@ -190,6 +231,11 @@ export function tabIsGeneric(tabTitle: string, hostname: string): boolean {
   const token = normalizeTitle(siteToken(hostname));
   if (!norm) return true;
   if (norm === "player" || norm === "watch" || norm === token) return true;
+  const tabCompact = norm.replace(/ /g, "");
+  const tokenCompact = token.replace(/ /g, "");
+  if (tokenCompact && tabCompact === tokenCompact) return true;
+  // "Disney+" against disneyplus.com, and the same shape for other site-name tabs.
+  if (tokenCompact && tabCompact.length >= 4 && tabCompact.length <= tokenCompact.length && tokenCompact.startsWith(tabCompact)) return true;
   if (/stream movies|tv shows and anime|tv shows anime/.test(norm) && token && norm.includes(token)) return true;
   if (token && norm.startsWith(token) && !/\d/.test(tabTitle) && !/\b(season|episode|episodio)\b/i.test(tabTitle)) {
     return true;

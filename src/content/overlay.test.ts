@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { JSDOM } from "jsdom";
+import { Overlay } from "./overlay.ts";
+import type { Cue } from "../shared/types.ts";
+
+const cue: Cue = { start: 0, end: 4, text: "By order of the Peaky Blinders.", position: "bottom", sign: false, italic: false };
+
+interface Page {
+  window: Window & typeof globalThis;
+  setFullscreen: (el: Element | null) => void;
+  added: Array<{ cues: unknown[] }>;
+}
+
+function withPage(run: (page: Page) => void): void {
+  const dom = new JSDOM("<!doctype html><html><head><title>Netflix</title></head><body></body></html>", {
+    url: "https://www.netflix.com/watch/80002479",
+  });
+  const window = dom.window;
+  const root = globalThis as unknown as Record<string, unknown>;
+  const previous = {
+    window: root.window,
+    document: root.document,
+    HTMLElement: root.HTMLElement,
+    Event: root.Event,
+    MouseEvent: root.MouseEvent,
+    KeyboardEvent: root.KeyboardEvent,
+    getComputedStyle: root.getComputedStyle,
+    VTTCue: root.VTTCue,
+    browser: root.browser,
+  };
+  root.window = window;
+  root.document = window.document;
+  root.HTMLElement = window.HTMLElement;
+  root.Event = window.Event;
+  root.MouseEvent = window.MouseEvent;
+  root.KeyboardEvent = window.KeyboardEvent;
+  root.getComputedStyle = window.getComputedStyle.bind(window);
+  root.VTTCue = class VTTCue {
+    startTime: number;
+    endTime: number;
+    text: string;
+    constructor(startTime: number, endTime: number, text: string) {
+      this.startTime = startTime;
+      this.endTime = endTime;
+      this.text = text;
+    }
+  };
+  root.browser = { runtime: { getURL: (path: string) => `chrome-extension://test/${path}` } };
+  let fullscreen: Element | null = null;
+  Object.defineProperty(window.document, "fullscreenElement", {
+    configurable: true,
+    get: () => fullscreen,
+  });
+  const added: Array<{ cues: unknown[] }> = [];
+  window.HTMLVideoElement.prototype.addTextTrack = function addTextTrack() {
+    const track = {
+      mode: "disabled" as const,
+      cues: [] as unknown[],
+      addCue(item: unknown) { this.cues.push(item); },
+      removeCue(item: unknown) {
+        const index = this.cues.indexOf(item);
+        if (index >= 0) this.cues.splice(index, 1);
+      },
+    };
+    added.push(track);
+    return track as unknown as TextTrack;
+  };
+  try {
+    run({
+      window,
+      setFullscreen: (el) => { fullscreen = el; },
+      added,
+    });
+  } finally {
+    Object.assign(root, previous);
+    window.close();
+  }
+}
+
+test("windowed playback stacks the overlay above a swapped video", () => {
+  withPage(({ window }) => {
+    const overlay = new Overlay();
+    const video = window.document.createElement("video");
+    const replacement = window.document.createElement("video");
+    window.document.body.append(video, replacement);
+    overlay.setVideo(video);
+    overlay.apply({ action: "render", cues: [cue] });
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    assert.ok(host);
+    assert.equal(host.parentElement, window.document.documentElement);
+    assert.equal(host.style.getPropertyValue("position"), "fixed");
+    assert.equal(host.style.getPropertyValue("z-index"), "2147483647");
+    assert.equal(host.style.getPropertyPriority("z-index"), "important");
+    const decoy = window.document.createElement("div");
+    window.document.documentElement.append(decoy);
+    assert.equal(window.document.documentElement.lastElementChild, decoy);
+    overlay.setVideo(replacement);
+    assert.equal(host.parentElement, window.document.documentElement);
+    assert.equal(window.document.documentElement.lastElementChild, host);
+  });
+});
+
+test("fullscreenchange reparents into a container and restores on exit", () => {
+  withPage(({ window, setFullscreen, added }) => {
+    const overlay = new Overlay();
+    const player = window.document.createElement("div");
+    const video = window.document.createElement("video");
+    player.append(video);
+    window.document.body.append(player);
+    overlay.setVideo(video);
+    overlay.apply({ action: "render", cues: [cue] });
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    assert.ok(host);
+
+    setFullscreen(player);
+    window.document.dispatchEvent(new window.Event("fullscreenchange"));
+    assert.equal(host.parentElement, player);
+    assert.equal(added.length, 0);
+
+    setFullscreen(null);
+    window.document.dispatchEvent(new window.Event("fullscreenchange"));
+    assert.equal(host.parentElement, window.document.documentElement);
+
+    setFullscreen(video);
+    window.document.dispatchEvent(new window.Event("fullscreenchange"));
+    assert.equal(host.parentElement, window.document.documentElement);
+    assert.equal(video.contains(host), false);
+    assert.equal(added.length, 1);
+    assert.ok(added[0].cues.length > 0);
+  });
+});

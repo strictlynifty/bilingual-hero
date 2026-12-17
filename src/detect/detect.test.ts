@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { detectTitle } from "./detect.ts";
+import { detectTitle, tabIsGeneric } from "./detect.ts";
 import { parseWatchUrl } from "./normalize.ts";
 
 test("movie page: tab, player text, and address slug agree", () => {
@@ -127,6 +127,69 @@ test("a tab title alone never loads as a sure match", () => {
   });
   assert.equal(found.title, "Dune: Part Three");
   assert.equal(found.ask, true);
+});
+
+test("a generic Netflix tab never keeps OneTrust cookie text, and a player hint wins", () => {
+  const found = detectTitle({
+    url: "https://www.netflix.com/watch/80002479",
+    tabTitle: "Netflix",
+    pageTexts: [
+      "First Party Site Performance and Functionality Cookies",
+      "Strictly Necessary Cookies",
+      "Manage Settings",
+      "Continue Watching Your Favorite Shows And Movies Today Please Enjoy",
+      "Peaky Blinders",
+    ],
+    playerTexts: ["Continue Watching Your Favorite Shows And Movies Today Please Enjoy", "Peaky Blinders"],
+    hintedTitle: "Peaky Blinders",
+  });
+  assert.equal(found.title, "Peaky Blinders");
+  assert.equal(found.sources.page, "Peaky Blinders");
+  assert.doesNotMatch(found.title, /cookie|consent|privacy|preferences|functionality/i);
+});
+
+test("consent wording alone does not prefill a title when the tab is only the site name", () => {
+  const found = detectTitle({
+    url: "https://www.netflix.com/watch/80002479",
+    tabTitle: "Netflix",
+    pageTexts: [
+      "First Party Site Performance and Functionality Cookies",
+      "Targeting Cookies",
+      "Privacy Preferences",
+    ],
+  });
+  assert.equal(found.title, "");
+  assert.equal(found.ask, true);
+  assert.equal(found.sources.page, undefined);
+});
+
+test("unverified headings are not chosen by length when nothing matches the tab", () => {
+  const found = detectTitle({
+    url: "https://www.example.com/watch/10",
+    tabTitle: "Example",
+    pageTexts: ["Short", "A much longer heading that should not win just because it is long"],
+  });
+  assert.equal(found.title, "");
+  assert.equal(found.ask, true);
+});
+
+test("Disney+ and Hulu site-name tabs prefer the player hint over consent headings", () => {
+  const disney = detectTitle({
+    url: "https://www.disneyplus.com/play/series",
+    tabTitle: "Disney+",
+    pageTexts: ["Manage Settings", "Privacy Preferences", "Strictly Necessary Cookies"],
+    hintedTitle: "Andor",
+  });
+  assert.equal(disney.title, "Andor");
+  assert.equal(tabIsGeneric("Disney+", "disneyplus.com"), true);
+  const hulu = detectTitle({
+    url: "https://www.hulu.com/watch/abc",
+    tabTitle: "Hulu",
+    pageTexts: ["Strictly Necessary Cookies", "Targeting"],
+    hintedTitle: "The Bear",
+  });
+  assert.equal(hulu.title, "The Bear");
+  assert.doesNotMatch(hulu.title, /cookie|consent|targeting/i);
 });
 
 test("address parser reads slug ids and tv paths", () => {

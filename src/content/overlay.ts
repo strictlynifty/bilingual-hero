@@ -29,7 +29,8 @@ export class Overlay {
 
   constructor() {
     this.host.id = HOST_ID;
-    this.host.style.cssText = "all: initial; position: fixed; z-index: 2147483646; pointer-events: none;";
+    this.host.style.cssText = "all: initial; position: fixed; z-index: 2147483647; pointer-events: none;";
+    this.stackHost();
     this.shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = CSS;
@@ -76,6 +77,7 @@ export class Overlay {
     window.addEventListener("scroll", this.onLayout, true);
     window.addEventListener("resize", this.onLayout);
     document.addEventListener("fullscreenchange", () => {
+      this.raiseHost = true;
       this.place();
       this.syncNative();
     });
@@ -87,6 +89,7 @@ export class Overlay {
     this.video?.removeEventListener("seeked", this.onTime);
     this.video?.removeEventListener("loadedmetadata", this.onLayout);
     this.video = video;
+    this.raiseHost = true;
     video?.addEventListener("timeupdate", this.onTime);
     video?.addEventListener("seeked", this.onTime);
     video?.addEventListener("loadedmetadata", this.onLayout);
@@ -178,14 +181,44 @@ export class Overlay {
     }
   }
 
+  /**
+   * Windowed and maximized playback keep the host on documentElement, last,
+   * so a swapped video cannot cover it. A fullscreen container (not the
+   * video element) becomes the host parent. Fullscreen on the video itself
+   * stays on documentElement and uses the native text track.
+   */
+  private mountHost(): void {
+    this.stackHost();
+    const fullscreen = document.fullscreenElement;
+    const video = this.video;
+    if (fullscreen && video && fullscreen === video) {
+      this.attach(document.documentElement, this.raiseHost);
+      this.raiseHost = false;
+      return;
+    }
+    if (fullscreen instanceof HTMLElement && fullscreen !== document.documentElement) {
+      this.attach(fullscreen, false);
+      return;
+    }
+    this.attach(document.documentElement, this.raiseHost);
+    this.raiseHost = false;
+  }
+
+  private attach(parent: HTMLElement, raise: boolean): void {
+    if (!this.host.isConnected || this.host.parentElement !== parent || (raise && parent.lastElementChild !== this.host)) {
+      parent.append(this.host);
+    }
+  }
+
+  private stackHost(): void {
+    this.host.style.setProperty("position", "fixed", "important");
+    this.host.style.setProperty("z-index", "2147483647", "important");
+    this.host.style.setProperty("pointer-events", "none", "important");
+  }
+
   private place(): void {
     const video = this.video;
-    const fullscreen = document.fullscreenElement;
-    if (fullscreen && fullscreen !== document.documentElement && fullscreen !== video && !fullscreen.contains(this.host)) {
-      fullscreen.append(this.host);
-    } else if (!fullscreen && this.host.parentElement !== document.documentElement) {
-      document.documentElement.append(this.host);
-    }
+    this.mountHost();
     if (!video || this.payload.action === "idle") {
       this.host.hidden = true;
       this.mark.classList.remove("visible");
@@ -194,6 +227,7 @@ export class Overlay {
     this.host.hidden = false;
     const rect = video.getBoundingClientRect();
     const parent = this.host.parentElement;
+    const fullscreen = document.fullscreenElement;
     if (parent && fullscreen && parent === fullscreen) {
       const parentRect = parent.getBoundingClientRect();
       this.host.style.top = `${rect.top - parentRect.top}px`;
@@ -474,6 +508,7 @@ export class Overlay {
     browserApi().runtime.sendMessage({ type: "set-sync", sync: this.sync }).catch(() => undefined);
   }
 
+  private raiseHost = false;
   private sitePull: (() => void) | null = null;
   private shownFlash = "";
   private noticeTimer = 0;
@@ -767,7 +802,7 @@ export function notch(value: number): number {
 }
 
 const CSS = `
-:host { all: initial; }
+:host { all: initial; position: fixed !important; z-index: 2147483647 !important; pointer-events: none; }
 .box { position: absolute; inset: 0; pointer-events: none; container-type: size; font-family: var(--font, "Segoe UI", system-ui, sans-serif); color-scheme: dark; }
 .lines { position: absolute; left: 6%; right: 6%; bottom: var(--bottom, 14%); display: flex; flex-direction: column; align-items: center; gap: 0.3em; pointer-events: none; }
 .line { pointer-events: auto; cursor: pointer; border: 0; background: var(--bg, transparent); color: var(--color, #fafafa); font: inherit; font-family: var(--font, "Segoe UI", system-ui, sans-serif); font-weight: 600; font-size: calc(var(--fs, 5.4) * 1cqh); line-height: 1.25; text-align: center; max-width: 92%; padding: 0.08em 0.35em; border-radius: 6px; -webkit-text-stroke: var(--stroke, 2px) var(--stroke-color, #14161a); paint-order: stroke fill; text-shadow: var(--shadow, none); }

@@ -45,7 +45,7 @@ export class Overlay {
       this.mark.title = "Bilingual Hero";
       this.mark.setAttribute("aria-label", "Bilingual Hero");
       const logo = document.createElement("img");
-      logo.src = browserApi().runtime.getURL("icons/icon-128.png");
+      logo.src = browserApi().runtime.getURL("icons/brandmark.svg");
       logo.alt = "";
       logo.draggable = false;
       this.mark.append(logo);
@@ -811,7 +811,7 @@ const CSS = `
 .notice[hidden], .panel[hidden], .more[hidden] { display: none !important; }
 .notice { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); max-width: 80%; pointer-events: none; background: rgba(20,22,26,.86); color: #fafafa; border: 1px solid rgba(255,255,255,.08); font-size: 12.5px; padding: 6px 12px; border-radius: 8px; }
 .mark { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1px solid rgba(255,255,255,.28); border-radius: 12px; background: transparent; box-shadow: 0 2px 8px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity 250ms ease, border-color 120ms ease; }
-.mark img { width: 34px; height: 34px; display: block; border-radius: 9px; object-fit: cover; pointer-events: none; }
+.mark img { width: 32px; height: 26px; display: block; object-fit: contain; pointer-events: none; }
 .mark.lower { top: auto; bottom: 16%; }
 .mark.visible { opacity: 1; pointer-events: auto; transition-duration: 150ms; }
 .mark:hover { border-color: rgba(255,255,255,.7); }

@@ -25,7 +25,7 @@
 }
 body { margin: 0 auto; max-width: 760px; padding: 28px 20px 64px; }
 header { border-bottom: 2px solid #f2b46b; padding-bottom: 16px; }
-header img { height: 48px; }
+header img { height: 48px; width: auto; max-width: 100%; display: block; object-fit: contain; }
 h1 { font-size: 1.4rem; margin: 8px 0 0; }
 h2 { font-size: 1.05rem; margin: 0 0 8px; }
 section { background: var(--surface); border-radius: 14px; padding: 16px; margin-top: 14px; }

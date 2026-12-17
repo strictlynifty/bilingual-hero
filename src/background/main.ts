@@ -10,7 +10,7 @@ import { rankResults } from "../hosts/rank.ts";
 import { episodeIdentity, seriesMemoryKey } from "../detect/detect.ts";
 import { parseSubtitleBytes, type ParsedFile } from "../parser/parse-file.ts";
 import type { SubtitleEncoding } from "../parser/encoding.ts";
-import { cuesToSrt, safeFileName } from "../parser/to-srt.ts";
+import { cuesToSrt, fileExtension, safeFileName } from "../parser/to-srt.ts";
 import { browserApi } from "../platform/browser.ts";
 import { activeStyle } from "../shared/defaults.ts";
 import { mergeFrameOrigins } from "../shared/origins.ts";
@@ -727,7 +727,7 @@ async function saveCurrent(tabId: number | undefined, which: "original" | "srt")
   if (!det) return { ok: false, error: "Nothing is loaded." };
   if (which === "original") {
     if (!kept?.original) return { ok: false, error: "The site's track has no file to save. Use Save as .srt." };
-    const ext = (kept.fileName.split(".").pop() || kept.format).toLowerCase();
+    const ext = fileExtension(kept.fileName, kept.format);
     await downloadBlob(new Uint8Array(kept.original), safeFileName(det.title, det.season, det.episode, kept.language, ext));
     return { ok: true };
   }

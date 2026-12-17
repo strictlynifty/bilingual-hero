@@ -6,6 +6,8 @@
 - A title confirmed with Use this title stays on that watch page. A later rescan cannot replace loaded subtitles with a different low-confidence title, clear the other results, or show the SubDL key message over a file that already loaded.
 - With no SubDL key, search uses OpenSubtitles only. A successful OpenSubtitles load does not include SubDL rows or the SubDL key error.
 - The subtitle overlay stays above the player in a window, including after the player swaps the video element, and moves into a fullscreen container when the site fullscreens one. Fullscreen on the video element itself still uses the player text track.
+- A SubDL download link's query string is not part of the saved file name.
+- SubDL search for a known season asks for that season and does not offer the same episode from another season. A season pack for the requested season is still included.
 
 ## 0.1.13
 

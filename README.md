@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/branding/readme-banner.png" alt="Bilingual Hero: one subtitle language over the site's own player" width="100%"></p>
+
 # Bilingual Hero
 
 **One subtitle language over the site's own player, for the host of a watch session.**

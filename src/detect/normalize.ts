@@ -67,6 +67,15 @@ export function extractTitleParts(raw: string, hostname = ""): TitleParts {
     }
   }
 
+  const missingSeason = text.match(/^(.*?)\bseason\s+episode\s+(\d{1,3})\b(?:\s*[-–—:]\s*(.+))?$/i);
+  if (missingSeason) {
+    return finish(cleanup(missingSeason[1]), {
+      year,
+      episode: Number(missingSeason[2]),
+      episodeName: missingSeason[3] ? cleanup(missingSeason[3]) : undefined,
+    }, hostname);
+  }
+
   const seasonEpisode = matchSeasonEpisode(text);
   if (seasonEpisode) {
     return finish(seasonEpisode.title, {

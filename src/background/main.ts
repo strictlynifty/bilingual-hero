@@ -8,12 +8,14 @@ import { downloadNeedsConfirm, onePerHost, resultMatchesRequest } from "../hosts
 import { searchItYourself } from "../hosts/manual-links.ts";
 import { rankResults } from "../hosts/rank.ts";
 import { episodeIdentity, seriesMemoryKey } from "../detect/detect.ts";
+import { formatTitleWithNumbers } from "../detect/episode-label.ts";
 import { parseSubtitleBytes } from "../parser/parse-file.ts";
 import { pickParsed } from "../parser/pick-file.ts";
 import type { SubtitleEncoding } from "../parser/encoding.ts";
 import { cuesToSrt, fileExtension, safeFileName } from "../parser/to-srt.ts";
 import { browserApi } from "../platform/browser.ts";
-import { activeStyle } from "../shared/defaults.ts";
+import { activeStyle, DEFAULT_STYLE, STREAM_STYLE } from "../shared/defaults.ts";
+import { friendlyHostMessage } from "../hosts/host-message.ts";
 import { mergeFrameOrigins } from "../shared/origins.ts";
 import type { OverlayPayload, QuotaView, ResultView, StatusView } from "../shared/messages.ts";
 import type { ConfirmBody } from "../shared/messages.ts";
@@ -199,6 +201,19 @@ async function handleMessage(message: Record<string, unknown>, sender: { url?: s
     case "inject":
       if (!extensionPage) return { ok: false };
       return injectTab(Number(message.tabId));
+    case "netflix-meta":
+      if (tabId == null) return null;
+      return readNetflixMeta(tabId, sender.frameId);
+    case "reset-lift": {
+      const id = targetTab(message, tabId);
+      const settings = await getSettings();
+      const verticalPosition = settings.useStreamStyle ? STREAM_STYLE.verticalPosition : DEFAULT_STYLE.verticalPosition;
+      const saved = await setSettings(settings.useStreamStyle
+        ? { streamStyle: { ...settings.streamStyle, verticalPosition } }
+        : { style: { ...settings.style, verticalPosition } });
+      if (id != null) applyLiveStyle(id, saved);
+      return { ok: true, verticalPosition };
+    }
     default:
       return { ok: false, error: "Unknown request." };
   }
@@ -394,7 +409,7 @@ async function searchAndLoad(
       const rows = subdlKey ? item.value : item.value.filter((row) => row.source !== "subdl");
       results.push(...rows);
     } else {
-      const message = item.reason instanceof Error ? item.reason.message : "Search failed.";
+      const message = friendlyHostMessage(item.reason instanceof Error ? item.reason.message : "Search failed.");
       if (subdlKeyError(message) && !subdlKey) continue;
       problems.push(message);
     }
@@ -1121,13 +1136,11 @@ function sourceLabel(kept: KeptRecord): string {
 }
 
 function episodeLabel(det: Detection): string {
-  if (det.season != null && det.episode != null) return `${det.title} S${det.season}E${det.episode}`;
-  return det.title;
+  return formatTitleWithNumbers(det.title, det.season, det.episode);
 }
 
 function queryFor(det: Detection): string {
-  if (det.season != null && det.episode != null) return `${det.title} S${det.season}E${det.episode}`;
-  return det.title;
+  return formatTitleWithNumbers(det.title, det.season, det.episode);
 }
 
 function toBytes(value: unknown): Uint8Array {
@@ -1139,4 +1152,73 @@ function toBytes(value: unknown): Uint8Array {
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+/** Runs in the page so it can read the Netflix player while the control bar is unmounted. */
+function readNetflixPlayerSnapshot(): { title?: string; seriesTitle?: string; season?: number; episode?: number } | null {
+  try {
+    const root = window as unknown as {
+      netflix?: {
+        appContext?: {
+          state?: {
+            playerApp?: {
+              getAPI?: () => {
+                videoPlayer?: {
+                  getAllPlayerSessionIds?: () => string[];
+                  getVideoPlayerBySessionId?: (id: string) => { getMovieId?: () => unknown } | null;
+                };
+                getVideoMetadataByVideoId?: (id: unknown) => {
+                  getCurrentVideo?: () => {
+                    getTitle?: () => unknown;
+                    getSeriesTitle?: () => unknown;
+                    getShowTitle?: () => unknown;
+                    getEpisodeNumber?: () => unknown;
+                    getSeason?: () => { _season?: { seq?: unknown }; seq?: unknown; seasonNumber?: unknown; number?: unknown } | null;
+                  } | null;
+                };
+              };
+            };
+          };
+        };
+      };
+    };
+    const api = root.netflix?.appContext?.state?.playerApp?.getAPI?.();
+    const videoPlayer = api?.videoPlayer;
+    if (!videoPlayer?.getAllPlayerSessionIds || !videoPlayer.getVideoPlayerBySessionId) return null;
+    const ids = videoPlayer.getAllPlayerSessionIds() || [];
+    const sessionId = [...ids].reverse().find((id) => String(id).includes("watch")) || ids[ids.length - 1];
+    if (!sessionId) return null;
+    const player = videoPlayer.getVideoPlayerBySessionId(sessionId);
+    const movieId = player?.getMovieId?.();
+    if (movieId == null || !api?.getVideoMetadataByVideoId) return null;
+    const video = api.getVideoMetadataByVideoId(movieId)?.getCurrentVideo?.();
+    if (!video) return null;
+    const seasonObj = video.getSeason?.();
+    const seq = seasonObj?._season?.seq ?? seasonObj?.seq ?? seasonObj?.seasonNumber ?? seasonObj?.number;
+    const episode = video.getEpisodeNumber?.();
+    const title = video.getTitle?.();
+    const series = video.getSeriesTitle?.() ?? video.getShowTitle?.();
+    return {
+      title: typeof title === "string" ? title : "",
+      seriesTitle: typeof series === "string" ? series : "",
+      season: typeof seq === "number" ? seq : undefined,
+      episode: typeof episode === "number" ? episode : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function readNetflixMeta(tabId: number, frameId?: number): Promise<unknown> {
+  try {
+    const target = frameId != null ? { tabId, frameIds: [frameId] } : { tabId };
+    const injected = await browser.scripting.executeScript({
+      target,
+      world: "MAIN",
+      func: readNetflixPlayerSnapshot,
+    }) as Array<{ result?: unknown }>;
+    return injected?.[0]?.result ?? null;
+  } catch {
+    return null;
+  }
 }

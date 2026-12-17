@@ -33,7 +33,7 @@ A release package reads `OPENSUBTITLES_APP_KEY` from the environment and writes 
 OPENSUBTITLES_APP_KEY="…" npm run package
 ```
 
-`npm run package` runs the tests, then builds `packages/bilingual-hero-0.1.14-firefox.xpi`, a matching Firefox zip, and `packages/bilingual-hero-0.1.14-chrome.zip`.
+`npm run package` runs the tests, then builds `packages/bilingual-hero-0.1.15-firefox.xpi`, a matching Firefox zip, and `packages/bilingual-hero-0.1.15-chrome.zip`.
 
 Do not commit a `.env` file, the key, or a package built with the key. `dist/` and `packages/` are gitignored.
 

@@ -119,6 +119,39 @@ test("Netflix video-title accepts an S1:E1 child and a single text node", () => 
   assert.notEqual(fromNode.title, "Netflix");
 });
 
+test("a display:none Netflix player title is used without a pointer move", () => {
+  const doc = page("https://www.netflix.com/watch/80117474", `
+    <h1 id="logo">Netflix</h1>
+    <h2 id="long">Continue Watching Your Favorite Shows And Movies Today Please Enjoy</h2>
+    <div style="display:none">
+      <div data-uia="video-title" id="show"><h4>One Piece</h4><span>E1</span></div>
+    </div>
+    <video id="player"></video>
+  `, "Netflix");
+  box(doc.getElementById("logo")!, 120, 28, 8, 8);
+  box(doc.getElementById("long")!, 700, 32, 80, 20);
+  box(doc.getElementById("player")!, 1280, 720, 40, 0);
+  const found = readPage(doc);
+  assert.equal(found.detection.title, "One Piece");
+  assert.equal(found.detection.episode, 1);
+  assert.notEqual(found.detection.title, "Netflix");
+  assert.doesNotMatch(found.detection.title, /continue watching/i);
+});
+
+test("a player hint fills the title and season while the control bar is absent", () => {
+  const doc = page("https://www.netflix.com/watch/80117474", `
+    <h1 id="logo">Netflix</h1>
+    <video id="player"></video>
+  `, "Netflix");
+  box(doc.getElementById("logo")!, 120, 28, 8, 8);
+  box(doc.getElementById("player")!, 1280, 720, 40, 0);
+  const found = readPage(doc, { title: "One Piece", season: 1, episode: 1 });
+  assert.equal(found.detection.title, "One Piece");
+  assert.equal(found.detection.season, 1);
+  assert.equal(found.detection.episode, 1);
+  assert.equal(found.detection.ask, false);
+});
+
 test("a separate faded Netflix episode line still names the show", () => {
   const doc = page("https://www.netflix.com/watch/70196252", `
     <div class="watch-video" style="opacity:0" aria-hidden="true">

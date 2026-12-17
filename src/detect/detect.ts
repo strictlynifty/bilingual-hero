@@ -9,6 +9,13 @@ export interface DetectInput {
   playerTexts?: string[];
   /** Title from a site player hook (Netflix, Disney+, Hulu). It wins over heading length. */
   hintedTitle?: string;
+  /** Season and episode from the player, used when the control bar does not show them. */
+  hintedSeason?: number;
+  hintedEpisode?: number;
+  /** Title read from the site's player API, not from a heading. */
+  playerTitle?: string;
+  /** The player API named the video that is actually playing. */
+  playerTrusted?: boolean;
   seriesLinkText?: string;
   episodeLabel?: string;
 }
@@ -39,15 +46,18 @@ export function detectTitle(input: DetectInput): Detection {
     : undefined;
   const label = input.episodeLabel ? extractTitleParts(input.episodeLabel, hostname) : undefined;
   const slug = url.slugTitle ? extractTitleParts(url.slugTitle, hostname) : undefined;
+  const playerTitle = input.playerTitle && !looksLikeConsent(input.playerTitle)
+    ? extractTitleParts(input.playerTitle, hostname)
+    : undefined;
 
   const pageTitle = pickPageTitle(pageBits, series, tab, hinted, playerBits, hostname);
   const urlEpisodeKnown = url.season != null && url.episode != null;
   const season = urlEpisodeKnown
     ? url.season
-    : firstNumber(label?.season, pageSeason(pageBits), tab.season, url.season, series?.season);
+    : firstNumber(input.hintedSeason, label?.season, pageSeason(pageBits), tab.season, url.season, series?.season);
   const episode = urlEpisodeKnown
     ? url.episode
-    : firstNumber(label?.episode, pageEpisode(pageBits), url.episode, tab.episode, series?.episode);
+    : firstNumber(input.hintedEpisode, label?.episode, pageEpisode(pageBits), url.episode, tab.episode, series?.episode);
   const episodeName = label?.episodeName || pageEpisodeName(pageBits) || tab.episodeName;
   const year = firstNumber(pageTitle?.year, tab.year, slug?.year);
 
@@ -79,8 +89,8 @@ export function detectTitle(input: DetectInput): Detection {
   if (seriesUseful && tabUseful && titlesAgree(series!.title, tab.title)) agreements.push("series link and tab");
   if (seriesUseful && pageUseful && titlesAgree(series!.title, pageTitle!.title)) agreements.push("series link and page");
 
-  const episodeConflict = urlEpisodeKnown ? false : conflicts(numberList(label?.episode, pageEpisode(pageBits), url.episode, tab.episode));
-  const seasonConflict = urlEpisodeKnown ? false : conflicts(numberList(label?.season, pageSeason(pageBits), url.season, tab.season));
+  const episodeConflict = urlEpisodeKnown ? false : conflicts(numberList(input.hintedEpisode, label?.episode, pageEpisode(pageBits), url.episode, tab.episode));
+  const seasonConflict = urlEpisodeKnown ? false : conflicts(numberList(input.hintedSeason, label?.season, pageSeason(pageBits), url.season, tab.season));
 
   let kind: Detection["kind"] = "unknown";
   if (episode != null || url.kindHint === "episode" || site === "crunchyroll") kind = "episode";
@@ -88,10 +98,21 @@ export function detectTitle(input: DetectInput): Detection {
   else if (title) kind = "movie";
 
   const twoSources = agreements.length > 0;
+  const playerNamed = Boolean(
+    input.playerTrusted && usable(playerTitle, hostname) && title && titlesAgree(title, playerTitle!.title),
+  );
   let ask = !twoSources || !title || episodeConflict || seasonConflict;
+  if (playerNamed && !episodeConflict && !seasonConflict) {
+    ask = false;
+    reasons.push("Title from the player.");
+  }
   if (kind === "episode" && episode != null && season == null) {
-    ask = true;
-    reasons.push("Episode number is on the page, season is not.");
+    if (playerNamed) {
+      reasons.push("Season isn't listed. Search uses the episode number only.");
+    } else {
+      ask = true;
+      reasons.push("Episode number is on the page, season is not.");
+    }
   }
   if (tabUseful && !pageUseful && !slugUseful && !seriesUseful) {
     ask = true;
@@ -99,7 +120,7 @@ export function detectTitle(input: DetectInput): Detection {
   }
   if (!title) {
     ask = true;
-    reasons.push("No title text yet. Move the pointer over the player once, or type the title.");
+    reasons.push("No title yet. Type the title if it stays blank.");
   }
   if (episodeConflict) reasons.push("The episode numbers on the page don't match.");
   if (seasonConflict) reasons.push("The season numbers on the page don't match.");

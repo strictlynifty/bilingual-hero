@@ -6,7 +6,7 @@
 
 Bilingual Hero is a general overlay for any video site. It draws one line of subtitles over the player the site already has. It never replaces that player. Further sites can be tested later.
 
-Version 0.1.14 · By StrictlyNifty
+Version 0.1.15 · By StrictlyNifty
 
 The free download is on Firefox Add-ons, the Chrome Web Store, and GitHub. Those listings are not up yet.
 
@@ -35,7 +35,7 @@ The extension reads the title from the page and finds matching subtitles. The li
 - **No translation inside the extension.** Save a file, have it translated outside, and load it back with **Load translation**.
 - **Timing shortcuts.** Move the subtitles 0.1 s or 0.5 s earlier or later with the keyboard. You can change the keys.
 - **Next episode.** When the next episode starts, Bilingual Hero finds its subtitles in the same language.
-- **Other video sites.** On a site where Bilingual Hero is not already running, open the popup and click **Run on this page**. On Crunchyroll it can start with the page.
+- **Other video sites.** Open the popup on the video. That starts Bilingual Hero on the page. Choose a subtitle language and the subtitles load. **Run on this page** starts it again. **Always on this site** keeps it there for the next episode. On Crunchyroll it can start with the page.
 - **Dark mode by default.** The popup and Options open in dark mode. A button in each header switches to light mode.
 
 You can also change the size, font, color, and position of the subtitles.
@@ -56,7 +56,7 @@ Until the store listings are live, install from the downloaded files. See the [i
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on**.
-3. Pick `bilingual-hero-0.1.14-firefox.xpi`.
+3. Pick `bilingual-hero-0.1.15-firefox.xpi`.
 
 This install is temporary. It disappears when the browser restarts, until a signed version is published.
 
@@ -64,7 +64,7 @@ To update a temporary install, load the new version over the old one, then click
 
 **Chrome and other Chromium browsers**
 
-1. Unzip `bilingual-hero-0.1.14-chrome.zip`.
+1. Unzip `bilingual-hero-0.1.15-chrome.zip`.
 2. Open the extensions page: `chrome://extensions`, `edge://extensions`, `brave://extensions`, or `opera://extensions`.
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and pick the folder that contains `manifest.json`.
@@ -75,7 +75,7 @@ Edge, Brave, and Opera use that same folder. They haven't been tested yet.
 
 1. **Sign in to OpenSubtitles.** Open Options from the gear in the popup. Use your OpenSubtitles username, not your email. If you don't have an account, make a free one for 20 downloads a day at [OpenSubtitles.com](https://www.opensubtitles.com).
 2. **Choose the subtitle language.** Open the popup and pick it under **Subtitle language**. Nothing is downloaded until a language is set.
-3. **Play the video.** Start the movie or episode. On a site where Bilingual Hero is not already running, click **Run on this page**. Subtitles load once a long video has been playing for a few seconds.
+3. **Play the video.** Start the movie or episode and open the popup. Choosing a subtitle language loads subtitles once a long video has been playing for a few seconds.
 4. **Check the title if asked.** If the extension is not sure of the title, it asks "Is this the right title?". Fix it and click **Use this title**.
 
 ## Download limits

@@ -1,8 +1,8 @@
-<p align="center"><img src="docs/branding/readme-banner.png" alt="Bilingual Hero: one subtitle language over the site's own player" width="100%"></p>
+<p align="center"><img src="docs/branding/readme-banner.png" alt="Bilingual Hero: any subtitle language over the site's own player" width="100%"></p>
 
 # Bilingual Hero
 
-**One subtitle language over the site's own player, for the host of a watch session.**
+**Any subtitle language over the site's own player, for the host of a watch session.**
 
 Bilingual Hero is a general overlay for any video site. It draws one line of subtitles over the player the site already has. It never replaces that player. Further sites can be tested later.
 
@@ -26,7 +26,7 @@ StrictlyNifty:
 
 ## What it does
 
-The host of a watch session installs Bilingual Hero and picks one subtitle language. Nothing downloads until a language is set. Friends watch along on a screen share. They do not install the extension.
+The host of a watch session installs Bilingual Hero and picks any subtitle language. Nothing downloads until a language is set. Friends watch along on a screen share. They do not install the extension.
 
 The extension reads the title from the page and finds matching subtitles. The line is drawn on top of the site's own video, so it is part of the picture the host shares. Play, pause, seek, and volume still belong to the site's player.
 

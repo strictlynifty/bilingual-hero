@@ -1,6 +1,6 @@
 # Install Bilingual Hero 0.1.13
 
-Bilingual Hero is a general overlay for any video site. It draws one subtitle language over the site's own player. It never replaces that player.
+Bilingual Hero is a general overlay for any video site. It draws any subtitle language over the site's own player. It never replaces that player.
 
 Tested in Firefox, Zen and Chrome; should work in Chromium browsers such as Edge, Brave and Opera, but those haven't been tested yet.
 

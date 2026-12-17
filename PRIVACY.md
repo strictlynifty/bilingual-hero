@@ -2,7 +2,7 @@
 
 Last updated: December 16, 2026
 
-Bilingual Hero is a browser extension by StrictlyNifty. It shows one subtitle language over the video playing on a web page.
+Bilingual Hero is a browser extension by StrictlyNifty. It shows any subtitle language over the video playing on a web page.
 
 ## What the extension sends, and to whom
 

@@ -6,10 +6,13 @@ Tested in Firefox, Zen and Chrome; should work in Chromium browsers such as Edge
 
 Firefox 140 or later. Chromium browsers need version 120 or later. There is no Safari version.
 
-The free download is on Firefox Add-ons, the Chrome Web Store, and GitHub. Those listings are not up yet, so the steps below use the files from a release download.
+Bilingual Hero is live on the Chrome Web Store. Install it from there in Chrome:
 
-- Firefox Add-ons: [Firefox Add-ons link: coming once published]
-- Chrome Web Store: [Chrome Web Store link: coming once published]
+- Chrome Web Store: [https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa](https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa)
+
+The Firefox Add-ons listing is still in review. Until it is published, Firefox and Zen use the temporary install below. The steps below use the files from a release download; Chrome users can also install that way.
+
+- Firefox Add-ons: coming once published (in review)
 - GitHub: [GitHub release: coming once published]
 
 **[Tip this release](https://strictlynifty.gumroad.com)**

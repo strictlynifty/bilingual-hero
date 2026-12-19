@@ -8,10 +8,10 @@ Bilingual Hero is a general overlay for any video site. It draws one line of sub
 
 Version 0.1.15 · By StrictlyNifty
 
-The free download is on Firefox Add-ons, the Chrome Web Store, and GitHub. Those listings are not up yet.
+Bilingual Hero is live on the Chrome Web Store. The Firefox Add-ons listing is still in review.
 
-- Firefox Add-ons: [Firefox Add-ons link: coming once published]
-- Chrome Web Store: [Chrome Web Store link: coming once published]
+- Chrome Web Store: [https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa](https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa)
+- Firefox Add-ons: coming once published (in review)
 - GitHub: [GitHub release: coming once published]
 
 **[Tip this release](https://strictlynifty.gumroad.com)**
@@ -50,7 +50,7 @@ Firefox 140 or later. Chromium browsers need version 120 or later. There is no S
 
 ## Install
 
-Until the store listings are live, install from the downloaded files. See the [install guide](docs/install.md).
+In Chrome, install Bilingual Hero from the [Chrome Web Store](https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa). Until the Firefox Add-ons listing is live, install from the downloaded files. See the [install guide](docs/install.md).
 
 **Firefox and Zen**
 

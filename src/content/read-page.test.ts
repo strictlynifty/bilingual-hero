@@ -203,6 +203,36 @@ test("Disney+ ignores a consent dialog heading and uses the player title", () =>
   assert.doesNotMatch(found.detection.title, /privacy|cookie|consent|settings/i);
 });
 
+test("a Netflix video inside an open shadow root is found", () => {
+  const doc = page("https://www.netflix.com/watch/70196252", `<div id="mount"></div>`, "Netflix");
+  const mount = doc.getElementById("mount")!;
+  const shadow = mount.attachShadow({ mode: "open" });
+  shadow.innerHTML = `<div class="watch-video watch-video--player-view"><video id="player"></video><div data-uia="video-title"><h4>Breaking Bad</h4></div></div>`;
+  const video = shadow.getElementById("player")!;
+  box(video, 1280, 720, 0, 0);
+  const found = readPage(doc);
+  assert.equal(found.hasVideo, true);
+  assert.equal(found.video, video);
+});
+
+test("a collapsed Netflix video still counts through the watch view", () => {
+  const doc = page("https://www.netflix.com/watch/70196252", `
+    <div class="watch-video watch-video--player-view" id="player-frame">
+      <video id="player"></video>
+      <div data-uia="video-title"><h4>Breaking Bad</h4><span>S1:E2</span></div>
+    </div>
+  `, "Netflix");
+  box(doc.getElementById("player")!, 1280, 2, 0, 0);
+  box(doc.getElementById("player-frame")!, 1280, 720, 0, 0);
+  Object.defineProperty(doc.getElementById("player")!, "videoWidth", { configurable: true, get: () => 1920 });
+  Object.defineProperty(doc.getElementById("player")!, "videoHeight", { configurable: true, get: () => 1080 });
+  const found = readPage(doc);
+  assert.equal(found.hasVideo, true);
+  assert.equal(found.detection.title, "Breaking Bad");
+  assert.equal(found.detection.season, 1);
+  assert.equal(found.detection.episode, 2);
+});
+
 test("Hulu ignores a cookie banner heading and uses the player title", () => {
   const doc = page("https://www.hulu.com/watch/abc", `
     <div id="cookie-banner" class="consent-banner">

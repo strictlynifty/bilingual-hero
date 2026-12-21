@@ -1,6 +1,7 @@
 import { detectTitle, tabIsGeneric, type DetectInput } from "../detect/detect.ts";
 import { looksLikeAd } from "../detect/normalize.ts";
 import type { Detection, SiteTrackInfo } from "../shared/types.ts";
+import { collectVideos, videoScore } from "./player-frame.ts";
 
 const AD_CLASS = /(^|[^a-z])(ads?|advert|sponsor|banner)([^a-z]|$)/i;
 
@@ -308,9 +309,8 @@ function isElementVisible(el: HTMLElement): boolean {
 function largestVideo(doc: Document): HTMLVideoElement | null {
   let best: HTMLVideoElement | null = null;
   let area = 0;
-  for (const video of doc.querySelectorAll("video")) {
-    const box = video.getBoundingClientRect();
-    const size = Math.max(box.width * box.height, video.videoWidth * video.videoHeight);
+  for (const video of collectVideos(doc)) {
+    const size = videoScore(video);
     if (size > area) {
       area = size;
       best = video;

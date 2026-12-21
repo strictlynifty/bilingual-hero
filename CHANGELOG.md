@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.16
+
+- The loaded toast says "subtitles loaded" on every site, including Crunchyroll.
+- Netflix paints injected subtitle lines in the watch view, including when the video box collapses to a strip or the player lives in an open shadow root. The overlay stays above the picture, keeps DOM lines on screen, and does not seek, play, pause, or add a text track on the Netflix video.
+- Cue painting follows the video clock even when `timeupdate` is quiet. Listeners only read `currentTime`.
+
 ## 0.1.15
 
 - Fullscreen keeps the subtitle line at the bottom center of the player. A video box that collapses to a strip no longer pins the line to the top edge. Drag the line to move it. Double-click it, or choose Reset position, to put it back. A drag measured on that collapsed strip is dropped once the player has a real height.

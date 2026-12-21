@@ -2,12 +2,13 @@ import { netflixMetaFromSnapshot, type NetflixSnapshot } from "../detect/netflix
 import { browserApi } from "../platform/browser.ts";
 import type { OverlayPayload } from "../shared/messages.ts";
 import { Overlay } from "./overlay.ts";
+import { overlayBox } from "./player-frame.ts";
 import { watchPlayerRebuild } from "./player-watch.ts";
 import { pageSignature, readPage, type PlayerHint } from "./read-page.ts";
 
 function largeVideo(video: HTMLVideoElement | null): boolean {
   if (!video) return false;
-  const rect = video.getBoundingClientRect();
+  const rect = overlayBox(video);
   return rect.width >= 480 && rect.height >= 270;
 }
 

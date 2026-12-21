@@ -1,6 +1,6 @@
 # Privacy
 
-Bilingual Hero 0.1.15 does not include analytics and does not load remote code.
+Bilingual Hero 0.1.16 does not include analytics and does not load remote code.
 
 Settings and subtitle files stay on this device. You can clear the saved files in Options.
 

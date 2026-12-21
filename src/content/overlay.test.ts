@@ -12,9 +12,9 @@ interface Page {
   added: Array<{ cues: unknown[] }>;
 }
 
-function withPage(run: (page: Page) => void): void {
+function withPage(run: (page: Page) => void, url = "https://www.netflix.com/watch/80002479"): void {
   const dom = new JSDOM("<!doctype html><html><head><title>Netflix</title></head><body></body></html>", {
-    url: "https://www.netflix.com/watch/80002479",
+    url,
   });
   const window = dom.window;
   const root = globalThis as unknown as Record<string, unknown>;
@@ -46,7 +46,7 @@ function withPage(run: (page: Page) => void): void {
       this.text = text;
     }
   };
-  root.browser = { runtime: { getURL: (path: string) => `chrome-extension://test/${path}` } };
+  root.browser = { runtime: { getURL: (path: string) => `chrome-extension://test/${path}`, sendMessage: async () => ({}) } };
   let fullscreen: Element | null = null;
   Object.defineProperty(window.document, "fullscreenElement", {
     configurable: true,
@@ -126,9 +126,28 @@ test("fullscreenchange reparents into a container and restores on exit", () => {
     window.document.dispatchEvent(new window.Event("fullscreenchange"));
     assert.equal(host.parentElement, window.document.documentElement);
     assert.equal(video.contains(host), false);
+    assert.equal(added.length, 0);
+    const line = host.shadowRoot?.querySelector(".line");
+    assert.equal(line?.textContent, cue.text);
+  });
+});
+
+test("fullscreen on a generic HTML5 video still uses the native text track", () => {
+  withPage(({ window, setFullscreen, added }) => {
+    const overlay = new Overlay();
+    const video = window.document.createElement("video");
+    window.document.body.append(video);
+    overlay.setVideo(video);
+    overlay.apply({ action: "render", cues: [cue] });
+    setFullscreen(video);
+    window.document.dispatchEvent(new window.Event("fullscreenchange"));
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    assert.ok(host);
+    assert.equal(host.parentElement, window.document.documentElement);
     assert.equal(added.length, 1);
     assert.ok(added[0].cues.length > 0);
-  });
+    overlay.apply({ action: "idle" });
+  }, "https://example.com/watch");
 });
 
 test("a player rebuild that drops the overlay attaches the same host again", () => {
@@ -178,6 +197,83 @@ test("fullscreen fills the player when the video box collapses to a strip", () =
   });
 });
 
+test("Netflix mounts the overlay in the watch view and paints the active line", () => {
+  withPage(({ window }) => {
+    const overlay = new Overlay();
+    const player = window.document.createElement("div");
+    player.className = "watch-video watch-video--player-view";
+    player.style.position = "absolute";
+    const video = window.document.createElement("video");
+    const native = window.document.createElement("div");
+    native.className = "player-timedtext";
+    native.textContent = "Native English line";
+    player.append(video, native);
+    window.document.body.append(player);
+    box(video, 1280, 2, 0, 0);
+    box(player, 1280, 720, 0, 0);
+    const writes = { currentTime: 0, play: 0, pause: 0 };
+    Object.defineProperty(video, "currentTime", {
+      configurable: true,
+      get: () => 1,
+      set: () => { writes.currentTime += 1; },
+    });
+    video.play = () => { writes.play += 1; return Promise.resolve(); };
+    video.pause = () => { writes.pause += 1; };
+    overlay.setVideo(video);
+    overlay.apply({
+      action: "render",
+      cues: [cue],
+      flash: { id: "load:1", text: "Spanish subtitles loaded for Breaking Bad S1E2.", at: Date.now() },
+      style: { fontFamily: "sans-serif", fontSize: 5.4, color: "#fff", outlineWidth: 2, outlineColor: "#000", shadow: false, backgroundOn: false, backgroundColor: "#000", backgroundOpacity: 0, verticalPosition: 14 },
+    });
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    assert.ok(host);
+    assert.equal(host.parentElement, player);
+    assert.equal(host.hidden, false);
+    assert.equal(host.style.getPropertyValue("position"), "absolute");
+    assert.equal(host.style.width, "100%");
+    assert.equal(host.style.height, "100%");
+    assert.equal(host.style.getPropertyValue("z-index"), "2147483647");
+    const line = host.shadowRoot?.querySelector(".line");
+    assert.equal(line?.textContent, cue.text);
+    const notice = host.shadowRoot?.querySelector(".notice");
+    assert.equal(notice?.textContent, "Spanish subtitles loaded for Breaking Bad S1E2.");
+    assert.equal(writes.currentTime, 0);
+    assert.equal(writes.play, 0);
+    assert.equal(writes.pause, 0);
+    overlay.apply({ action: "idle" });
+  });
+});
+
+test("loading or painting subtitles never seeks or toggles playback", () => {
+  withPage(({ window }) => {
+    const overlay = new Overlay();
+    const video = window.document.createElement("video");
+    window.document.body.append(video);
+    box(video, 1280, 720, 40, 0);
+    let current = 18 * 60 + 7;
+    const writes: string[] = [];
+    Object.defineProperty(video, "currentTime", {
+      configurable: true,
+      get: () => current,
+      set: (value: number) => { writes.push(`currentTime:${value}`); current = value; },
+    });
+    video.play = () => { writes.push("play"); return Promise.resolve(); };
+    video.pause = () => { writes.push("pause"); };
+    overlay.setVideo(video);
+    overlay.apply({ action: "render", cues: [{ ...cue, start: 1080, end: 1090 }] });
+    overlay.nudge(0.5);
+    video.dispatchEvent(new window.Event("timeupdate"));
+    video.dispatchEvent(new window.Event("seeking"));
+    video.dispatchEvent(new window.Event("seeked"));
+    assert.deepEqual(writes, []);
+    assert.equal(video.currentTime, 18 * 60 + 7);
+    const host = window.document.getElementById("bilingual-hero-overlay");
+    assert.equal(host?.shadowRoot?.querySelector(".line")?.textContent, cue.text);
+    overlay.apply({ action: "idle" });
+  }, "https://www.netflix.com/watch/70196252");
+});
+
 test("the on-video button moves aside a top-right player control", () => {
   withPage(({ window }) => {
     const overlay = new Overlay();
@@ -199,5 +295,12 @@ test("the on-video button moves aside a top-right player control", () => {
     const mark = host?.shadowRoot?.querySelector(".mark");
     assert.ok(mark);
     assert.equal(mark.classList.contains("clear"), true);
+    overlay.apply({ action: "idle" });
   });
 });
+
+function box(el: Element, width: number, height: number, top: number, left: number): void {
+  (el as HTMLElement).getBoundingClientRect = () => ({
+    width, height, top, left, right: left + width, bottom: top + height, x: left, y: top, toJSON() { return {}; },
+  }) as DOMRect;
+}

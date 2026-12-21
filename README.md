@@ -6,7 +6,7 @@
 
 Bilingual Hero is a general overlay for any video site. It draws one line of subtitles over the player the site already has. It never replaces that player. Further sites can be tested later.
 
-Version 0.1.15 · By StrictlyNifty
+Version 0.1.16 · By StrictlyNifty
 
 Bilingual Hero is live on the Chrome Web Store. The Firefox Add-ons listing is still in review.
 
@@ -56,7 +56,7 @@ In Chrome, install Bilingual Hero from the [Chrome Web Store](https://chromewebs
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on**.
-3. Pick `bilingual-hero-0.1.15-firefox.xpi`.
+3. Pick `bilingual-hero-0.1.16-firefox.xpi`.
 
 This install is temporary. It disappears when the browser restarts, until a signed version is published.
 
@@ -64,7 +64,7 @@ To update a temporary install, load the new version over the old one, then click
 
 **Chrome and other Chromium browsers**
 
-1. Unzip `bilingual-hero-0.1.15-chrome.zip`.
+1. Unzip `bilingual-hero-0.1.16-chrome.zip`.
 2. Open the extensions page: `chrome://extensions`, `edge://extensions`, `brave://extensions`, or `opera://extensions`.
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and pick the folder that contains `manifest.json`.

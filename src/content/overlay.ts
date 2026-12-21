@@ -3,6 +3,7 @@ import { friendlyHostMessage } from "../hosts/host-message.ts";
 import { trackMatchesRead } from "../hosts/languages.ts";
 import { normalizeMarkup } from "../parser/markup.ts";
 import { effectiveLift, liftAfterDrag, nudgeAfterReflow, placeOverlay, type Box } from "./placement.ts";
+import { isNetflixPage, overlayBox, overlayMountFrame, rectOf } from "./player-frame.ts";
 import { tokenizeSubtitle, type TextRun } from "../render/sanitize.ts";
 import type { OverlayPayload } from "../shared/messages.ts";
 import { fontFamilyName, subtitleFontStack } from "../shared/fonts.ts";
@@ -29,10 +30,12 @@ export class Overlay {
   private nativeTrack: TextTrack | null = null;
   private onTime = () => this.paint();
   private onLayout = () => this.place();
+  private clockTimer = 0;
+  private lastClock = Number.NaN;
 
   constructor() {
     this.host.id = HOST_ID;
-    this.host.style.cssText = "all: initial; position: fixed; z-index: 2147483647; pointer-events: none;";
+    this.host.style.cssText = "all: initial; display: block; position: fixed; z-index: 2147483647; pointer-events: none; overflow: visible;";
     this.stackHost();
     this.shadow = this.host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
@@ -93,23 +96,67 @@ export class Overlay {
     const detached = !this.host.isConnected;
     if (same && !detached) return;
     if (!same) {
-      this.video?.removeEventListener("timeupdate", this.onTime);
-      this.video?.removeEventListener("seeked", this.onTime);
-      this.video?.removeEventListener("loadedmetadata", this.onLayout);
+      this.unbindVideo(this.video);
       this.video = video;
-      video?.addEventListener("timeupdate", this.onTime);
-      video?.addEventListener("seeked", this.onTime);
-      video?.addEventListener("loadedmetadata", this.onLayout);
+      this.bindVideo(video);
       this.resizeObserver?.disconnect();
       this.resizeObserver = null;
       if (video && typeof ResizeObserver !== "undefined") {
         this.resizeObserver = new ResizeObserver(() => this.place());
         this.resizeObserver.observe(video);
+        const frame = overlayMountFrame(video);
+        if (frame && frame !== video) this.resizeObserver.observe(frame);
       }
     }
     this.raiseHost = true;
     this.place();
     this.paint();
+    this.syncClock();
+  }
+
+  /** Read-only listeners. Playback position, rate, and source stay with the site player. */
+  private bindVideo(video: HTMLVideoElement | null): void {
+    if (!video) return;
+    video.addEventListener("timeupdate", this.onTime);
+    video.addEventListener("seeked", this.onTime);
+    video.addEventListener("seeking", this.onTime);
+    video.addEventListener("play", this.onTime);
+    video.addEventListener("pause", this.onTime);
+    video.addEventListener("loadedmetadata", this.onLayout);
+  }
+
+  private unbindVideo(video: HTMLVideoElement | null): void {
+    if (!video) return;
+    video.removeEventListener("timeupdate", this.onTime);
+    video.removeEventListener("seeked", this.onTime);
+    video.removeEventListener("seeking", this.onTime);
+    video.removeEventListener("play", this.onTime);
+    video.removeEventListener("pause", this.onTime);
+    video.removeEventListener("loadedmetadata", this.onLayout);
+  }
+
+  private syncClock(): void {
+    const render = this.payload.action === "render" || this.payload.action === "site-overlay";
+    if (!this.video || !render) {
+      this.stopClock();
+      return;
+    }
+    if (this.clockTimer) return;
+    const handle = window.setInterval(() => {
+      const time = this.video?.currentTime ?? 0;
+      if (time === this.lastClock) return;
+      this.lastClock = time;
+      this.paint();
+    }, 200);
+    this.clockTimer = handle as unknown as number;
+    const maybeTimer = handle as unknown as { unref?: () => void };
+    maybeTimer.unref?.();
+  }
+
+  private stopClock(): void {
+    if (!this.clockTimer) return;
+    window.clearInterval(this.clockTimer);
+    this.clockTimer = 0;
   }
 
   apply(payload: OverlayPayload): void {
@@ -122,6 +169,7 @@ export class Overlay {
       this.shadow.querySelectorAll(".menu").forEach((node) => node.remove());
       this.mark.classList.remove("visible");
       this.mark.setAttribute("aria-expanded", "false");
+      this.stopClock();
       return;
     }
     if (payload.action === "site-overlay" && this.video) {
@@ -137,6 +185,7 @@ export class Overlay {
     this.paint();
     this.syncNative();
     this.syncMark();
+    this.syncClock();
   }
 
   private presentNotice(payload: OverlayPayload): void {
@@ -184,7 +233,6 @@ export class Overlay {
     const time = this.video?.currentTime ?? 0;
     const hideSigns = this.payload.hideSigns !== false;
     if (this.payload.action === "render" || this.payload.action === "site-overlay") {
-      if (document.fullscreenElement === this.video) return;
       const active = activeCues(this.cues, time, this.sync, hideSigns);
       for (const cue of active.slice(0, 3)) {
         const line = document.createElement("button");
@@ -212,25 +260,32 @@ export class Overlay {
   }
 
   /**
-   * Windowed and maximized playback keep the host on documentElement, last,
-   * so a swapped video cannot cover it. A fullscreen container (not the
-   * video element) becomes the host parent. Fullscreen on the video itself
-   * stays on documentElement and uses the native text track.
+   * Windowed playback keeps the host on documentElement, last, so a swapped
+   * video cannot cover it. Netflix mounts into the positioned watch view so
+   * the line sits with the picture even when the video box is a strip.
+   * A fullscreen container (not the video element) becomes the host parent.
+   * Fullscreen on the video itself stays on documentElement; DOM lines still
+   * paint, and a native text track is added only when that video can show it.
    */
   private mountHost(): void {
     this.stackHost();
     const fullscreen = document.fullscreenElement;
     const video = this.video;
     if (fullscreen && video && fullscreen === video) {
-      this.attach(document.documentElement, this.raiseHost);
+      this.attach(document.documentElement, true);
       this.raiseHost = false;
       return;
     }
     if (fullscreen instanceof HTMLElement && fullscreen !== document.documentElement) {
-      this.attach(fullscreen, false);
+      this.attach(fullscreen, true);
       return;
     }
-    this.attach(document.documentElement, this.raiseHost);
+    const frame = video ? overlayMountFrame(video) : null;
+    if (frame) {
+      this.attach(frame, true);
+      return;
+    }
+    this.attach(document.documentElement, true);
     this.raiseHost = false;
   }
 
@@ -241,9 +296,12 @@ export class Overlay {
   }
 
   private stackHost(position: "fixed" | "absolute" = "fixed"): void {
+    this.host.style.setProperty("display", "block", "important");
     this.host.style.setProperty("position", position, "important");
     this.host.style.setProperty("z-index", "2147483647", "important");
     this.host.style.setProperty("pointer-events", "none", "important");
+    this.host.style.setProperty("overflow", "visible", "important");
+    this.host.style.setProperty("visibility", "visible", "important");
   }
 
   private place(): void {
@@ -257,9 +315,19 @@ export class Overlay {
     this.host.hidden = false;
     const parent = this.host.parentElement;
     const fullscreen = document.fullscreenElement;
-    const videoRect = rectOf(video);
+    const videoRect = overlayBox(video);
+    const mountedInPlayer = Boolean(parent && parent !== document.documentElement && video && parent.contains(video));
     const parentIsFullscreen = Boolean(parent && fullscreen && parent === fullscreen);
-    const parentRect = parentIsFullscreen && parent instanceof HTMLElement ? rectOf(parent) : undefined;
+    const parentRect = (parentIsFullscreen || mountedInPlayer) && parent instanceof HTMLElement ? rectOf(parent) : undefined;
+    if (mountedInPlayer && !parentIsFullscreen) {
+      this.stackHost("absolute");
+      this.host.style.top = "0px";
+      this.host.style.left = "0px";
+      this.host.style.width = "100%";
+      this.host.style.height = "100%";
+      this.noteFrame(parentRect && parentRect.height >= 80 ? parentRect.height : videoRect.height);
+      return;
+    }
     const placed = placeOverlay({ video: videoRect, parentIsFullscreen, parent: parentRect });
     if (placed.mode === "fixed-viewport") {
       this.stackHost("fixed");
@@ -628,7 +696,7 @@ export class Overlay {
   private syncNative(): void {
     const video = this.video;
     if (!video) return;
-    if (document.fullscreenElement !== video) {
+    if (document.fullscreenElement !== video || isNetflixPage(video.ownerDocument)) {
       if (this.nativeTrack) {
         clearTrack(this.nativeTrack);
         this.nativeTrack.mode = "disabled";
@@ -869,11 +937,6 @@ function clearTrack(track: TextTrack): void {
   for (const cue of [...cues]) track.removeCue(cue);
 }
 
-function rectOf(node: Element): Box {
-  const rect = node.getBoundingClientRect();
-  return { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
-}
-
 function el(tag: string, className: string): HTMLElement {
   const node = document.createElement(tag);
   node.className = className;
@@ -953,7 +1016,7 @@ export function notch(value: number): number {
 }
 
 const CSS = `
-:host { all: initial; position: fixed !important; z-index: 2147483647 !important; pointer-events: none; }
+:host { all: initial; display: block !important; position: fixed !important; z-index: 2147483647 !important; pointer-events: none; overflow: visible !important; visibility: visible !important; }
 .box { position: absolute; inset: 0; pointer-events: none; container-type: size; font-family: var(--font, "Segoe UI", system-ui, sans-serif); color-scheme: dark; }
 .lines { position: absolute; left: 6%; right: 6%; bottom: var(--bottom, 14%); display: flex; flex-direction: column; align-items: center; gap: 0.3em; pointer-events: none; }
 .line { pointer-events: auto; cursor: grab; touch-action: none; border: 0; background: var(--bg, transparent); color: var(--color, #fafafa); font: inherit; font-family: var(--font, "Segoe UI", system-ui, sans-serif); font-weight: 600; font-size: calc(var(--fs, 5.4) * 1cqh); line-height: 1.25; text-align: center; max-width: 92%; padding: 0.08em 0.35em; border-radius: 6px; -webkit-text-stroke: var(--stroke, 2px) var(--stroke-color, #14161a); paint-order: stroke fill; text-shadow: var(--shadow, none); }

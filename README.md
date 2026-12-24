@@ -8,10 +8,10 @@ Bilingual Hero is a general overlay for any video site. It draws one line of sub
 
 Version 0.1.16 · By StrictlyNifty
 
-Bilingual Hero is live on the Chrome Web Store. The Firefox Add-ons listing is still in review.
+Bilingual Hero is live on the Chrome Web Store and Firefox Add-ons.
 
 - Chrome Web Store: [https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa](https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa)
-- Firefox Add-ons: coming once published (in review)
+- Firefox Add-ons: [https://addons.mozilla.org/addon/bilingual-hero/](https://addons.mozilla.org/addon/bilingual-hero/)
 - GitHub: [GitHub release: coming once published]
 
 **[Tip this release](https://strictlynifty.gumroad.com)**
@@ -50,15 +50,19 @@ Firefox 140 or later. Chromium browsers need version 120 or later. There is no S
 
 ## Install
 
-In Chrome, install Bilingual Hero from the [Chrome Web Store](https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa). Until the Firefox Add-ons listing is live, install from the downloaded files. See the [install guide](docs/install.md).
+In Chrome, install Bilingual Hero from the [Chrome Web Store](https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa). In Firefox and Zen, install it from [Firefox Add-ons](https://addons.mozilla.org/addon/bilingual-hero/). You can also install from the downloaded files. See the [install guide](docs/install.md).
 
 **Firefox and Zen**
+
+Install from [Firefox Add-ons](https://addons.mozilla.org/addon/bilingual-hero/).
+
+To install from a downloaded `.xpi` instead (for example Zen or testing):
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on**.
 3. Pick `bilingual-hero-0.1.16-firefox.xpi`.
 
-This install is temporary. It disappears when the browser restarts, until a signed version is published.
+This install is temporary. It disappears when the browser restarts. Use it for the downloaded file.
 
 To update a temporary install, load the new version over the old one, then click **Reload** in `about:debugging`. Removing the temporary add-on first wipes settings.
 

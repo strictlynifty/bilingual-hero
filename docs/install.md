@@ -6,20 +6,23 @@ Tested in Firefox, Zen and Chrome; should work in Chromium browsers such as Edge
 
 Firefox 140 or later. Chromium browsers need version 120 or later. There is no Safari version.
 
-Bilingual Hero is live on the Chrome Web Store. Install it from there in Chrome:
+Bilingual Hero is live on the Chrome Web Store and Firefox Add-ons. Install Chrome from the Chrome Web Store. Firefox and Zen can install from Firefox Add-ons:
 
 - Chrome Web Store: [https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa](https://chromewebstore.google.com/detail/pjiafbegnoegfbbjdfofiogbmafakcoa)
-
-The Firefox Add-ons listing is still in review. Until it is published, Firefox and Zen use the temporary install below. The steps below use the files from a release download; Chrome users can also install that way.
-
-- Firefox Add-ons: coming once published (in review)
+- Firefox Add-ons: [https://addons.mozilla.org/addon/bilingual-hero/](https://addons.mozilla.org/addon/bilingual-hero/)
 - GitHub: [GitHub release: coming once published]
+
+The temporary install below is an alternative for people using the downloaded `.xpi` (for example Zen or testing). The steps below use the downloaded files; Chrome users can also install that way.
 
 **[Tip this release](https://strictlynifty.gumroad.com)**
 
 ## Firefox and Zen
 
-This install is temporary. It is removed when the browser restarts, until a signed version is published. It does not need a signature.
+Install from Firefox Add-ons: [https://addons.mozilla.org/addon/bilingual-hero/](https://addons.mozilla.org/addon/bilingual-hero/)
+
+The steps below are an alternative for the downloaded `.xpi` (for example Zen or testing).
+
+This install is temporary. It is removed when the browser restarts. Use it for the downloaded file. It does not need a signature.
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on**.
